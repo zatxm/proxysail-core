@@ -1,0 +1,19 @@
+name: proxysail-core
+arch: ${ARCH}
+version: ${PROXYSAIL_CORE_VERSION}
+version_schema: none
+release: "1"
+description: Multiprotocol network client and server with TUN, DNS and routing
+homepage: https://github.com/zatxm/proxysail-core
+maintainer: zatxm <zatxm120@gmail.com>
+license: GPL-3.0-or-later
+rpm:
+  compression: xz
+contents:
+  - src: usr/bin/proxysail-core
+    dst: /usr/bin/proxysail-core
+    file_info:
+      mode: 0755
+  - src: usr/share/doc/proxysail-core
+    dst: /usr/share/doc/proxysail-core
+    type: tree

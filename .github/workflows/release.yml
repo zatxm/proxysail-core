@@ -1,0 +1,167 @@
+name: Release binaries and installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to use for release verification (vX.Y.Z)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: 'off'
+  RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Package and test ${{ matrix.goos == 'darwin' && 'macOS' || matrix.goos }}/${{ matrix.goarch }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, goos: linux, goarch: amd64, nfpm_arch: x86_64, nfpm_sha: 2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7}
+          - {runner: ubuntu-24.04-arm, goos: linux, goarch: arm64, nfpm_arch: arm64, nfpm_sha: d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c}
+          - {runner: windows-2025, goos: windows, goarch: amd64}
+          - {runner: windows-11-arm, goos: windows, goarch: arm64}
+          - {runner: macos-15-intel, goos: darwin, goarch: amd64}
+          - {runner: macos-26, goos: darwin, goarch: arm64}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '0'
+      TARGET_OS: ${{ matrix.goos }}
+      ARCH: ${{ matrix.goarch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Read release version
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          echo "PROXYSAIL_CORE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+      - name: Install verified Linux packaging tools
+        if: matrix.goos == 'linux'
+        env:
+          NFPM_ARCH: ${{ matrix.nfpm_arch }}
+          NFPM_SHA: ${{ matrix.nfpm_sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_$NFPM_ARCH.tar.gz" -o nfpm.tar.gz
+          echo "$NFPM_SHA  nfpm.tar.gz" | sha256sum -c -
+          tar -xzf nfpm.tar.gz nfpm
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build release files
+        run: bash scripts/package-release.sh "$TARGET_OS" "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
+      - name: Test the Linux installers
+        if: matrix.goos == 'linux'
+        run: bash scripts/test-linux-installers.sh "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
+      - name: Install and run the macOS package
+        if: matrix.goos == 'darwin'
+        run: |
+          if [[ $ARCH == amd64 ]]; then machine=x86_64; else machine=arm64; fi
+          [[ $(uname -m) == "$machine" ]]
+          sudo installer -pkg "build/release/proxysail-core-$PROXYSAIL_CORE_VERSION-macos-$ARCH.pkg" -target /
+          installed=/usr/local/bin/proxysail-core
+          test "$(lipo -archs "$installed")" = "$machine"
+          codesign --verify --strict "$installed"
+          test -s /usr/local/share/doc/proxysail-core/independent-client.json
+          python tests/check-release.py "$installed" "$PROXYSAIL_CORE_VERSION"
+      - name: Run the Windows executable
+        if: matrix.goos == 'windows'
+        shell: pwsh
+        run: |
+          $target = if ($env:ARCH -eq 'arm64') { 'Arm64' } else { 'X64' }
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne $target) { throw 'Wrong runner architecture' }
+          $binary = (Resolve-Path "build/release/proxysail-core-$env:PROXYSAIL_CORE_VERSION-windows-${env:ARCH}.exe").Path
+          $machine = if ($env:ARCH -eq 'arm64') { 0xAA64 } else { 0x8664 }
+          $bytes = [IO.File]::ReadAllBytes($binary)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw 'Wrong Windows executable type or architecture' }
+          python tests/check-release.py "$binary" "$env:PROXYSAIL_CORE_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Native API, protocols, DNS and multiple listeners
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          go test . -run '^TestIndependentPublicAPI$' -count=1 -timeout=3m
+          go test ./internal/nativecmd -count=1 -timeout=3m
+          tests='^(TestIndependentProtocolMatrix|TestMultipleProtocolInbounds|TestShadowsocksCiphers|TestAuthenticationNeverFallsBack|TestVMessIndependentTCPUDP|TestQUICProxyIndependent|TestQUICProxyReplacesSessionExpiredDuringSuspend|TestQUICReassemblesReorderedReceiveWindow|TestQUICReassemblyOverlapsAndPartialReads|TestHysteria2HTTPSDownloadWhileReaderPaused|TestQUICTransportIndependent|TestXHTTPIndependent|TestMasqueIndependent|TestSSHIndependent|TestSnellIndependentTCPUDP|TestBrookRoundTrip|TestJuicityIndependent|TestNaiveIndependent|TestMieruIndependent|TestTrustTunnelIndependent|TestTrustTunnelQUICReplacesExpiredStreams|TestDNSListenersTCPUDP|TestDNSQUICIndependent|TestDNSQueryOwnership|TestDNSStreamSequentialFrames|TestDNSListenerShutdownCancelsQuery|TestDirectInboundMixedListeners|TestWireGuardNoiseAndReplay|TestUDPLargeDatagrams|TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss)$'
+          go test ./native -run "$tests" -count=1 -timeout=8m -json | tee build/native-tests.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          events = [json.loads(line) for line in Path('build/native-tests.jsonl').read_text().splitlines()]
+          assert not any(e['Action'] in ('fail', 'skip') for e in events)
+          assert len({e['Test'] for e in events if e['Action'] == 'pass' and '/' not in e.get('Test', '') and 'Test' in e}) == 31
+          PY
+      - name: QUIC clock and transfer stability without retries
+        run: |
+          set -euo pipefail
+          go test ./native -run '^(TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss|TestJuicityIndependent)$' -count=50 -timeout=4m -json | tee build/quic-stability-tests.jsonl
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-tests-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: build/*-tests.jsonl
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: build/release/
+          if-no-files-found: error
+
+  tun:
+    uses: ./.github/workflows/tun-platforms.yml
+
+  publish:
+    name: Upload release files
+    if: github.event_name == 'release'
+    needs: [verify, tun]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Attach tested files and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          version=${RELEASE_TAG#v}
+          packages=()
+          for arch in amd64 arm64; do
+            if [[ $arch == amd64 ]]; then machine=x86_64; else machine=aarch64; fi
+            packages+=(
+              "proxysail-core_${version}_$arch.deb"
+              "proxysail-core-$version-1.$machine.rpm"
+              "proxysail-core-$version-1-$machine.pkg.tar.zst"
+              "proxysail-core-$version-linux-$arch.tar.gz"
+              "proxysail-core-$version-windows-$arch.exe"
+              "proxysail-core-$version-macos-$arch.pkg"
+            )
+          done
+          for package in "${packages[@]}"; do test -s "$package"; done
+          sha256sum "${packages[@]}" > SHA256SUMS
+          gh release upload "$RELEASE_TAG" "${packages[@]}" SHA256SUMS --clobber
