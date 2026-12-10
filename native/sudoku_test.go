@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const sudokuTestKey = "lanboat-sudoku-test-secret-32bytes"
+const sudokuTestKey = "proxysail-sudoku-test-secret-32bytes"
 
 func sudokuTestOptions(method, mode string, packed bool) *SudokuOptions {
 	pure := !packed
@@ -65,9 +65,9 @@ func TestSudokuCustomAndPadding(t *testing.T) {
 
 func startSudokuReference(t *testing.T, config map[string]any) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_SUDOKU")
+	binary := os.Getenv("PROXYSAIL_TEST_SUDOKU")
 	if binary == "" {
-		t.Skip("set LANBOAT_TEST_SUDOKU for official Sudoku interoperability")
+		t.Skip("set PROXYSAIL_TEST_SUDOKU for official Sudoku interoperability")
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")

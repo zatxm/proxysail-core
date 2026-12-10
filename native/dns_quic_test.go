@@ -60,9 +60,9 @@ func TestDNSQUICIndependent(t *testing.T) {
 	}
 }
 func TestDNSQUICInterop(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_QUIC")
+	ref := os.Getenv("PROXYSAIL_TEST_QUIC")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_QUIC not set")
+		t.Skip("PROXYSAIL_TEST_QUIC not set")
 	}
 	for _, kind := range []string{"quic", "h3"} {
 		t.Run(kind+"/native-client", func(t *testing.T) {

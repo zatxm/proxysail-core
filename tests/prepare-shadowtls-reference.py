@@ -19,7 +19,7 @@ SOURCE_URL = 'https://codeload.github.com/ihciah/shadow-tls/tar.gz/refs/tags/v0.
 SOURCE_SHA256 = '1d1d436734823ba0302de6e91883ed892ea710769c722a139990194ff5837224'
 ANCHOR = '        let mut root_store = RootCertStore::empty();'
 PATCH = '''
-        if let Some(path) = std::env::var_os("LANBOAT_TEST_SHADOWTLS_CA_DER") {
+        if let Some(path) = std::env::var_os("PROXYSAIL_TEST_SHADOWTLS_CA_DER") {
             let der = std::fs::read(path).expect("read test CA");
             root_store.add(&rustls_fork_shadow_tls::Certificate(der)).expect("add test CA");
         }'''

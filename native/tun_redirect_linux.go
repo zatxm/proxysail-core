@@ -141,7 +141,7 @@ func (t *tunTunnel) configureRedirect() error {
 		return e
 	}
 	t.namespaceQueue = q.file
-	table := fmt.Sprintf("lanboat_%d_%x", os.Getpid(), t.mark)
+	table := fmt.Sprintf("proxysail_%d_%x", os.Getpid(), t.mark)
 	if _, e = tunCommand("/usr/sbin/nft", t.redirectRules(table), "-f", "-"); e != nil {
 		q.file.Close()
 		return e

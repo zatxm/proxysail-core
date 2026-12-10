@@ -228,7 +228,7 @@ func TestNetworkNamespaceConcurrent(t *testing.T) {
 }
 
 func TestNetworkNamespaceTUN(t *testing.T) {
-	if os.Getenv("LANBOAT_NS_TUN_PROBE") != "" {
+	if os.Getenv("PROXYSAIL_NS_TUN_PROBE") != "" {
 		testNamespaceTUNProbe(t)
 		return
 	}
@@ -243,7 +243,7 @@ func TestNetworkNamespaceTUN(t *testing.T) {
 				t.Fatal("TUN escaped to the parent namespace")
 			}
 			probe := exec.Command("nsenter", "-t", strconv.Itoa(n.command.Process.Pid), "-U", "--preserve-credentials", "-n", os.Args[0], "-test.run=^TestNetworkNamespaceTUN$", "-test.timeout=20s", "-test.v")
-			probe.Env = append(os.Environ(), "LANBOAT_NS_TUN_PROBE="+port)
+			probe.Env = append(os.Environ(), "PROXYSAIL_NS_TUN_PROBE="+port)
 			if data, err := probe.CombinedOutput(); err != nil {
 				t.Fatalf("namespace TUN: %v %s", err, data)
 			}
@@ -268,7 +268,7 @@ func FuzzNetworkNamespaceConfiguration(f *testing.F) {
 
 func testNamespaceTUNProbe(t *testing.T) {
 	for _, ip := range []string{"192.0.2.22", "2001:db8:25::22"} {
-		c, err := net.DialTimeout("tcp", net.JoinHostPort(ip, os.Getenv("LANBOAT_NS_TUN_PROBE")), 3*time.Second)
+		c, err := net.DialTimeout("tcp", net.JoinHostPort(ip, os.Getenv("PROXYSAIL_NS_TUN_PROBE")), 3*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -545,9 +545,9 @@ func TestNetworkNamespaceFraming(t *testing.T) {
 }
 
 func TestNetworkNamespaceExistingForeign(t *testing.T) {
-	if os.Getenv("LANBOAT_NS_EXISTING") != "1" {
+	if os.Getenv("PROXYSAIL_NS_EXISTING") != "1" {
 		c := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestNetworkNamespaceExistingForeign$", "-test.v", "-test.timeout=30s")
-		c.Env = append(os.Environ(), "LANBOAT_NS_EXISTING=1")
+		c.Env = append(os.Environ(), "PROXYSAIL_NS_EXISTING=1")
 		if b, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("existing namespace: %v %s", err, b)
 		}
@@ -721,7 +721,7 @@ func TestNetworkNamespaceAliases(t *testing.T) {
 }
 
 func TestNetworkNamespaceMissingWorker(t *testing.T) {
-	t.Setenv("LANBOAT_NS_NO_DISPATCH", "1")
+	t.Setenv("PROXYSAIL_NS_NO_DISPATCH", "1")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	started := time.Now()

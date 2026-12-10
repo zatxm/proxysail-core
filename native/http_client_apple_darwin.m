@@ -10,29 +10,29 @@
 #import <CoreWLAN/CoreWLAN.h>
 #endif
 #import "http_client_apple.h"
-extern void lanboatAppleHeaders(uintptr_t,int,char *,size_t);
-extern int lanboatAppleData(uintptr_t,void *,size_t);
-extern void lanboatAppleDone(uintptr_t,int);
-extern int lanboatAppleTrust(uintptr_t,void *,size_t);
+extern void proxysailAppleHeaders(uintptr_t,int,char *,size_t);
+extern int proxysailAppleData(uintptr_t,void *,size_t);
+extern void proxysailAppleDone(uintptr_t,int);
+extern int proxysailAppleTrust(uintptr_t,void *,size_t);
 
-@interface LanboatAppleSession : NSObject <NSURLSessionDataDelegate,NSURLSessionTaskDelegate>
+@interface ProxySailAppleSession : NSObject <NSURLSessionDataDelegate,NSURLSessionTaskDelegate>
 @property(nonatomic,strong) NSURLSession *session;
 @property(nonatomic,copy) NSString *user;
 @property(nonatomic,copy) NSString *password;
 @property(nonatomic) int proxyPort;
 @end
-@implementation LanboatAppleSession
+@implementation ProxySailAppleSession
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))completion {
  NSHTTPURLResponse *http=(NSHTTPURLResponse *)response;
  NSData *headers=[NSJSONSerialization dataWithJSONObject:http.allHeaderFields options:0 error:nil];
- lanboatAppleHeaders((uintptr_t)task.taskDescription.longLongValue,(int)http.statusCode,(char *)headers.bytes,headers.length);
+ proxysailAppleHeaders((uintptr_t)task.taskDescription.longLongValue,(int)http.statusCode,(char *)headers.bytes,headers.length);
  completion(NSURLSessionResponseAllow);
 }
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
- if(!lanboatAppleData((uintptr_t)task.taskDescription.longLongValue,(void *)data.bytes,data.length)){[task cancel];}
+ if(!proxysailAppleData((uintptr_t)task.taskDescription.longLongValue,(void *)data.bytes,data.length)){[task cancel];}
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
- lanboatAppleDone((uintptr_t)task.taskDescription.longLongValue,error?(int)error.code:0);
+ proxysailAppleDone((uintptr_t)task.taskDescription.longLongValue,error?(int)error.code:0);
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completion {
  completion(nil);
@@ -52,7 +52,7 @@ extern int lanboatAppleTrust(uintptr_t,void *,size_t);
    NSData *der=CFBridgingRelease(SecCertificateCopyData(certificate));
    uint32_t length=htonl((uint32_t)der.length);[chain appendBytes:&length length:4];[chain appendData:der];
   }
-  if(lanboatAppleTrust((uintptr_t)task.taskDescription.longLongValue,(void *)chain.bytes,chain.length)) {
+  if(proxysailAppleTrust((uintptr_t)task.taskDescription.longLongValue,(void *)chain.bytes,chain.length)) {
    completion(NSURLSessionAuthChallengeUseCredential,[NSURLCredential credentialForTrust:trust]);return;
   }
   completion(NSURLSessionAuthChallengeCancelAuthenticationChallenge,nil);return;
@@ -62,9 +62,9 @@ extern int lanboatAppleTrust(uintptr_t,void *,size_t);
 - (void)URLSession:(NSURLSession *)session didBecomeInvalidWithError:(NSError *)error {self.session=nil;}
 @end
 
-void *lanboat_apple_session(int port,const char *user,const char *password,int minimum,int maximum) {
+void *proxysail_apple_session(int port,const char *user,const char *password,int minimum,int maximum) {
  @autoreleasepool {
-  LanboatAppleSession *delegate=[LanboatAppleSession new];
+  ProxySailAppleSession *delegate=[ProxySailAppleSession new];
   delegate.proxyPort=port;delegate.user=[NSString stringWithUTF8String:user];delegate.password=[NSString stringWithUTF8String:password];
   NSURLSessionConfiguration *config=[NSURLSessionConfiguration ephemeralSessionConfiguration];
   config.URLCredentialStorage=nil;config.URLCache=nil;config.HTTPCookieStorage=nil;config.HTTPShouldSetCookies=NO;config.HTTPMaximumConnectionsPerHost=4;
@@ -76,11 +76,11 @@ void *lanboat_apple_session(int port,const char *user,const char *password,int m
   return (__bridge_retained void *)delegate;
  }
 }
-void lanboat_apple_start(void *pointer,uintptr_t handle,const char *url,const char *method,const char *headers,void *body,size_t length) {
+void proxysail_apple_start(void *pointer,uintptr_t handle,const char *url,const char *method,const char *headers,void *body,size_t length) {
  @autoreleasepool {
-  LanboatAppleSession *delegate=(__bridge LanboatAppleSession *)pointer;
+  ProxySailAppleSession *delegate=(__bridge ProxySailAppleSession *)pointer;
   NSURL *target=[NSURL URLWithString:[NSString stringWithUTF8String:url]];
-  if(!target){dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{lanboatAppleDone(handle,-1000);});return;}
+  if(!target){dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{proxysailAppleDone(handle,-1000);});return;}
   NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:target];
   request.HTTPMethod=[NSString stringWithUTF8String:method];
   NSData *encoded=[[NSString stringWithUTF8String:headers] dataUsingEncoding:NSUTF8StringEncoding];
@@ -89,15 +89,15 @@ void lanboat_apple_start(void *pointer,uintptr_t handle,const char *url,const ch
   NSURLSessionDataTask *task=[delegate.session dataTaskWithRequest:request];task.taskDescription=[NSString stringWithFormat:@"%llu",(unsigned long long)handle];[task resume];
  }
 }
-void lanboat_apple_cancel(void *pointer,uintptr_t handle) {
- LanboatAppleSession *delegate=(__bridge LanboatAppleSession *)pointer;
+void proxysail_apple_cancel(void *pointer,uintptr_t handle) {
+ ProxySailAppleSession *delegate=(__bridge ProxySailAppleSession *)pointer;
  [delegate.session getAllTasksWithCompletionHandler:^(NSArray<NSURLSessionTask *> *tasks){for(NSURLSessionTask *task in tasks){if(task.taskDescription.longLongValue==handle){[task cancel];}}}];
 }
-void lanboat_apple_finish(void *pointer) {LanboatAppleSession *delegate=(__bridge LanboatAppleSession *)pointer;[delegate.session finishTasksAndInvalidate];CFRelease(pointer);}
-void lanboat_apple_retain(void *pointer){CFRetain(pointer);}
-void lanboat_apple_release(void *pointer){CFRelease(pointer);}
+void proxysail_apple_finish(void *pointer) {ProxySailAppleSession *delegate=(__bridge ProxySailAppleSession *)pointer;[delegate.session finishTasksAndInvalidate];CFRelease(pointer);}
+void proxysail_apple_retain(void *pointer){CFRetain(pointer);}
+void proxysail_apple_release(void *pointer){CFRelease(pointer);}
 
-char *lanboat_apple_network(void) {
+char *proxysail_apple_network(void) {
  @autoreleasepool {
   NSMutableDictionary *result=[NSMutableDictionary dictionary];
 #if TARGET_OS_OSX

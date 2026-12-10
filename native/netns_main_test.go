@@ -8,7 +8,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("LANBOAT_NS_NO_DISPATCH") == "1" && len(os.Args) > 1 && os.Args[1] == "network-namespace-worker" {
+	if os.Getenv("PROXYSAIL_NS_NO_DISPATCH") == "1" && len(os.Args) > 1 && os.Args[1] == "network-namespace-worker" {
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}

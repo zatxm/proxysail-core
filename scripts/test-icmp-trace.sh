@@ -4,7 +4,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 work="$ROOT/.cache/icmp-trace-vm"
 stage="$work/root"
 mkdir -p "$stage/proc" "$stage/sys" "$stage/dev" "$stage/tmp"
-kernel=${LANBOAT_TEST_KERNEL_IMAGE:-$ROOT/.cache/kernel-tls-vm/vmlinuz-$(uname -r)}
+kernel=${PROXYSAIL_TEST_KERNEL_IMAGE:-$ROOT/.cache/kernel-tls-vm/vmlinuz-$(uname -r)}
 [[ -r "$kernel" ]]
 command -v qemu-system-x86_64 >/dev/null
 : > "$stage/modules.list"
@@ -30,4 +30,4 @@ CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o "$stage/proxysail-core" ./c
 )
 timeout 180s qemu-system-x86_64 -nodefaults -no-reboot -nographic -serial stdio -m 512M -smp 2 -cpu max -kernel "$kernel" -initrd "$work/initramfs.gz" -append 'console=ttyS0 panic=-1 quiet' > "$work/output.log" 2>&1
 cat "$work/output.log"
-rg -q '^LANBOAT_ICMP_TEST_EXIT=0' "$work/output.log"
+rg -q '^PROXYSAIL_ICMP_TEST_EXIT=0' "$work/output.log"

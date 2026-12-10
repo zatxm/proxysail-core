@@ -217,7 +217,7 @@ func attachICMPTrace(id uint32, code []byte, exit bool) (int, error) {
 	put.PutUint32(attr[24:], 1)
 	put.PutUint32(attr[28:], uint32(len(log)))
 	put.PutUint64(attr[32:], uint64(uintptr(unsafe.Pointer(&log[0]))))
-	copy(attr[48:], "lanboat_icmp")
+	copy(attr[48:], "proxysail_icmp")
 	attach := uint32(24) // BPF_TRACE_FENTRY
 	if exit {
 		attach = 25

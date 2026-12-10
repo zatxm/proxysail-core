@@ -21,9 +21,9 @@ import (
 
 func dhcpNamespace(t *testing.T) bool {
 	t.Helper()
-	if os.Getenv("LANBOAT_DHCP_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_DHCP_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v", "-test.timeout=60s")
-		cmd.Env = append(os.Environ(), "LANBOAT_DHCP_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_DHCP_CHILD=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("DHCP isolated:%v\n%s", err, out)
@@ -220,9 +220,9 @@ func TestDHCPDNSMasq(t *testing.T) {
 	if state := native.resolver.dnsNetwork("lan"); !slices.Equal(state.domains, []string{"corp.example", "lab.example"}) {
 		t.Fatal("search domains", state)
 	}
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
 	port := unusedPort(t)
 	doc := map[string]any{"log": map[string]any{"disabled": true}, "inbounds": []any{map[string]any{"type": "direct", "tag": "dns", "listen": "127.0.0.1", "listen_port": port}}, "dns": map[string]any{"servers": []any{map[string]any{"type": "dhcp", "tag": "lan", "interface": "dhcp0"}}, "timeout": "3s"}, "route": map[string]any{"rules": []any{map[string]any{"action": "hijack-dns"}}}}

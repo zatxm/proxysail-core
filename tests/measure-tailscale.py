@@ -13,7 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/proxysail-core'
-REFERENCE = Path(os.environ.get('LANBOAT_TEST_TAILSCALE', ROOT / '.cache/tailscale-reference'))
+REFERENCE = Path(os.environ.get('PROXYSAIL_TEST_TAILSCALE', ROOT / '.cache/tailscale-reference'))
 
 
 def recv(sock, size):
@@ -36,7 +36,7 @@ def run(force, fixture, work, dns_kind=None, ref=None):
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
-    config = dict(log=dict(disabled=True), inbounds=[dict(type='mixed', tag='local', listen='127.0.0.1', listen_port=port)], endpoints=[dict(type='tailscale', tag='ts', hostname='lanboat-measure', auth_key='test-only-auth', control_url=fixture['control_url'], state_directory=str(work / f'state-{force}'), taildrop_directory=str(work / f'drop-{force}'), force_derp=force)], route=dict(final='ts'))
+    config = dict(log=dict(disabled=True), inbounds=[dict(type='mixed', tag='local', listen='127.0.0.1', listen_port=port)], endpoints=[dict(type='tailscale', tag='ts', hostname='proxysail-measure', auth_key='test-only-auth', control_url=fixture['control_url'], state_directory=str(work / f'state-{force}'), taildrop_directory=str(work / f'drop-{force}'), force_derp=force)], route=dict(final='ts'))
     kind = dns_kind or 'plain'
     state = work / f'state-{force}-{kind}'
     config['endpoints'][0].update(hostname=f'measure-{str(force).lower()}-{kind}', state_directory=str(state))
@@ -81,7 +81,7 @@ def run(force, fixture, work, dns_kind=None, ref=None):
             header = recv(s, 4)
             assert header[:2] == b'\x05\x00', header
             recv(s, {1: 4, 4: 16}[header[3]] + 2)
-            payload = (f'lanboat-{index:04d}:'.encode() * 6000)[:70000]
+            payload = (f'proxysail-{index:04d}:'.encode() * 6000)[:70000]
             s.sendall(payload)
             assert recv(s, len(payload)) == payload
 
@@ -135,10 +135,10 @@ def run(force, fixture, work, dns_kind=None, ref=None):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='lanboat-tailscale-') as temp:
+    with tempfile.TemporaryDirectory(prefix='proxysail-tailscale-') as temp:
         work = Path(temp)
         with (work / 'reference.log').open('w') as log:
-            ref = subprocess.Popen([str(REFERENCE)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, env=dict(os.environ, TS_DISABLE_LOGTAIL='true', LANBOAT_TS_DNS='1'))
+            ref = subprocess.Popen([str(REFERENCE)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, env=dict(os.environ, TS_DISABLE_LOGTAIL='true', PROXYSAIL_TS_DNS='1'))
             try:
                 fixture = json.loads(ref.stdout.readline())
                 scenarios = [run(force, fixture, work, kind, ref) for kind in (None, 'magic', 'split') for force in (True, False)]

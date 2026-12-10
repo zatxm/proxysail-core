@@ -287,7 +287,7 @@ func (c *ocClient) userAgent() string {
 	if e := c.o.ocEndpoint; e != nil && e.UserAgent != "" {
 		return e.UserAgent
 	}
-	return "Open AnyConnect VPN Agent Lanboat/1.0"
+	return "Open AnyConnect VPN Agent ProxySail/1.0"
 }
 
 func (c *ocClient) endpointTransport(ctx context.Context, o Outbound, network string) (net.Conn, error) {

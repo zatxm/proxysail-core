@@ -23,13 +23,13 @@ import (
 
 func mdnsNamespace(t *testing.T, mount bool) bool {
 	t.Helper()
-	if os.Getenv("LANBOAT_MDNS_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_MDNS_CHILD") != "1" {
 		args := []string{"-Urn"}
 		if mount {
 			args = []string{"--user", "--map-auto", "--map-root-user", "--setgroups", "allow", "--net", "--mount"}
 		}
 		cmd := exec.Command("unshare", append(args, os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v", "-test.timeout=60s")...)
-		cmd.Env = append(os.Environ(), "LANBOAT_MDNS_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_MDNS_CHILD=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated mDNS: %v\n%s", err, out)
@@ -289,11 +289,11 @@ func TestMDNSAvahi(t *testing.T) {
 	if err := os.MkdirAll("/etc/avahi/services", 0755); err != nil {
 		t.Fatal(err)
 	}
-	service := `<service-group><name>LanboatRef</name><service><type>_lanboat._tcp</type><port>443</port><txt-record>role=reference</txt-record></service></service-group>`
-	if err := os.WriteFile("/etc/avahi/services/lanboat.service", []byte(service), 0644); err != nil {
+	service := `<service-group><name>ProxySailRef</name><service><type>_proxysail._tcp</type><port>443</port><txt-record>role=reference</txt-record></service></service-group>`
+	if err := os.WriteFile("/etc/avahi/services/proxysail.service", []byte(service), 0644); err != nil {
 		t.Fatal(err)
 	}
-	config := "[server]\nhost-name=lanboat-mdns-ref\ndomain-name=local\nuse-ipv4=yes\nuse-ipv6=yes\nallow-interfaces=avahi0\nenable-dbus=no\n[wide-area]\nenable-wide-area=no\n[publish]\npublish-addresses=yes\npublish-workstation=no\n[reflector]\nenable-reflector=no\n"
+	config := "[server]\nhost-name=proxysail-mdns-ref\ndomain-name=local\nuse-ipv4=yes\nuse-ipv6=yes\nallow-interfaces=avahi0\nenable-dbus=no\n[wide-area]\nenable-wide-area=no\n[publish]\npublish-addresses=yes\npublish-workstation=no\n[reflector]\nenable-reflector=no\n"
 	dir := t.TempDir()
 	file := filepath.Join(dir, "avahi.conf")
 	if err := os.WriteFile(file, []byte(config), 0600); err != nil {
@@ -355,7 +355,7 @@ func TestMDNSAvahi(t *testing.T) {
 	}
 	r := newTestRuntime(t, Config{DNS: DNSConfig{DisableCache: true, Servers: []DNSServer{{Type: "mdns", Tag: "lan", Interfaces: []string{"mdns2"}}}}})
 	for _, typ := range []uint16{1, 28} {
-		query, _ := makeDNSQuery("lanboat-mdns-ref.local", typ)
+		query, _ := makeDNSQuery("proxysail-mdns-ref.local", typ)
 		reply, err := r.ExchangeDNS(context.Background(), query, "test")
 		ips, ttl, e := parseDNSReply(query, reply)
 		want := netip.MustParseAddr("203.0.113.2")
@@ -369,7 +369,7 @@ func TestMDNSAvahi(t *testing.T) {
 	for _, record := range []struct {
 		host string
 		typ  uint16
-	}{{"2.113.0.203.in-addr.arpa", 12}, {"_lanboat._tcp.local", 12}, {"LanboatRef._lanboat._tcp.local", 33}, {"LanboatRef._lanboat._tcp.local", 16}} {
+	}{{"2.113.0.203.in-addr.arpa", 12}, {"_proxysail._tcp.local", 12}, {"ProxySailRef._proxysail._tcp.local", 33}, {"ProxySailRef._proxysail._tcp.local", 16}} {
 		query, _ := makeDNSQuery(record.host, record.typ)
 		reply, err := r.ExchangeDNS(context.Background(), query, "test")
 		sections, parseErr := dnsRecords(reply)
@@ -377,7 +377,7 @@ func TestMDNSAvahi(t *testing.T) {
 			t.Fatal(record, err, parseErr)
 		}
 	}
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
 		ref, _ = filepath.Abs("../.cache/sing-box-1.15.0-alpha.13/sing-box")
 	}
@@ -407,7 +407,7 @@ func TestMDNSAvahi(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	for _, typ := range []uint16{1, 28} {
-		query, _ := makeDNSQuery("lanboat-mdns-ref.local", typ)
+		query, _ := makeDNSQuery("proxysail-mdns-ref.local", typ)
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		reply, err := r.resolver.exchangeOn(ctx, DNSServer{Type: "udp", Server: "127.0.0.1", ServerPort: port}, query)
 		cancel()

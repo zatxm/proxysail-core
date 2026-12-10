@@ -24,9 +24,9 @@ import (
 )
 
 func TestOpenConnectSSOOfficialReference(t *testing.T) {
-	if os.Getenv("LANBOAT_OC_SSO_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_SSO_CHILD") != "1" {
 		cmd := exec.Command("unshare", "--user", "--map-auto", "--map-root-user", "--setgroups", "allow", "--net", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=45s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_SSO_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_SSO_CHILD=1")
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("isolated OpenConnect SSO reference: %v\n%s", err, b)
 		}

@@ -18,6 +18,6 @@
     ]
   },
   "experimental": {
-    "cache_file": {"enabled": true, "path": "lanboat-cache.db", "store_dns": true, "buffer_size": "1MB", "flush_interval": "30s"}
+    "cache_file": {"enabled": true, "path": "proxysail-cache.db", "store_dns": true, "buffer_size": "1MB", "flush_interval": "30s"}
   }
 }

@@ -334,11 +334,11 @@ func TestQUICBBR3ProxyReference(t *testing.T) {
 }
 
 func TestQUICBBR3ModernReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", reference)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", reference)
 	testQUICProxyControllerReference(t, "bbr3", "hysteria2", "tuic")
 }
 

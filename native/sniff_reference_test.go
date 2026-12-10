@@ -14,9 +14,9 @@ import (
 )
 
 func TestSniffFragmentedQUICReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_QUIC")
+	reference := os.Getenv("PROXYSAIL_TEST_QUIC")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_QUIC not set")
+		t.Skip("PROXYSAIL_TEST_QUIC not set")
 	}
 	listener := testQUICListener(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

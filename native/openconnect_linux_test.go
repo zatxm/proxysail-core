@@ -35,12 +35,12 @@ func TestOpenConnectBrowserReferenceNamespace(t *testing.T) {
 		for _, version := range []string{"1.2", "1.3"} {
 			for _, dtls := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/TLS%s/DTLS=%t", profile, version, dtls), func(t *testing.T) {
-					t.Setenv("LANBOAT_OC_BROWSER", profile)
+					t.Setenv("PROXYSAIL_OC_BROWSER", profile)
 					rekey := ""
 					if version == "1.2" {
 						rekey = "cstp-ssl"
 					}
-					t.Setenv("LANBOAT_OC_REKEY", rekey)
+					t.Setenv("PROXYSAIL_OC_REKEY", rekey)
 					testOpenConnectReferenceNamespace(t, dtls, false, false)
 				})
 			}
@@ -66,18 +66,18 @@ func TestOpenConnectDTLSCipherReferenceNamespace(t *testing.T) {
 }
 
 func TestOpenConnectRekeyReferenceNamespace(t *testing.T) {
-	t.Setenv("LANBOAT_OC_REKEY", "1")
+	t.Setenv("PROXYSAIL_OC_REKEY", "1")
 	t.Run("cstp", func(t *testing.T) { testOpenConnectReferenceNamespace(t, false, false, false) })
 	t.Run("dtls", func(t *testing.T) { testOpenConnectReferenceNamespace(t, true, false, false) })
 }
 
 func TestOpenConnectDTLSSSLRekeyReferenceNamespace(t *testing.T) {
-	t.Setenv("LANBOAT_OC_REKEY", "ssl")
+	t.Setenv("PROXYSAIL_OC_REKEY", "ssl")
 	testOpenConnectReferenceNamespace(t, true, false, false)
 }
 
 func TestOpenConnectCSTPSSLRekeyReferenceNamespace(t *testing.T) {
-	t.Setenv("LANBOAT_OC_REKEY", "cstp-ssl")
+	t.Setenv("PROXYSAIL_OC_REKEY", "cstp-ssl")
 	t.Run("cstp", func(t *testing.T) { testOpenConnectReferenceNamespace(t, false, false, false) })
 	t.Run("with-dtls", func(t *testing.T) { testOpenConnectReferenceNamespace(t, true, false, false) })
 }
@@ -93,7 +93,7 @@ func TestOpenConnectDTLSCBCMtEReferenceNamespace(t *testing.T) {
 func TestOpenConnectDTLSResumeReferenceNamespace(t *testing.T) {
 	for _, version := range []string{"0.9", "1.2"} {
 		t.Run(version, func(t *testing.T) {
-			t.Setenv("LANBOAT_OC_RESUME", version)
+			t.Setenv("PROXYSAIL_OC_RESUME", version)
 			cipher := "AES128-SHA"
 			if version == "1.2" {
 				cipher = "AES128-GCM-SHA256"
@@ -104,14 +104,14 @@ func TestOpenConnectDTLSResumeReferenceNamespace(t *testing.T) {
 }
 
 func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, cipherName ...string) {
-	cstpSSL := os.Getenv("LANBOAT_OC_REKEY") == "cstp-ssl"
+	cstpSSL := os.Getenv("PROXYSAIL_OC_REKEY") == "cstp-ssl"
 	var ciphers []string
 	if len(cipherName) != 0 {
 		ciphers = cipherName
 	}
-	if os.Getenv("LANBOAT_OC_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_CHILD") != "1" {
 		cmd := exec.Command("unshare", "--user", "--map-auto", "--map-root-user", "--setgroups", "allow", "--net", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_CHILD=1")
 		b, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("OpenConnect isolated namespace: %v\n%s", e, b)
@@ -126,7 +126,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 	if e = configureLink(lo.Index, 65536); e != nil {
 		t.Fatal(e)
 	}
-	root := os.Getenv("LANBOAT_TEST_OPENCONNECT")
+	root := os.Getenv("PROXYSAIL_TEST_OPENCONNECT")
 	if root == "" {
 		root, e = filepath.Abs("../.cache/openconnect-reference/root")
 		if e != nil {
@@ -134,7 +134,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 		}
 	}
 	lib := "LD_LIBRARY_PATH=" + filepath.Join(root, "usr/lib/x86_64-linux-gnu")
-	resumeVersion := os.Getenv("LANBOAT_OC_RESUME")
+	resumeVersion := os.Getenv("PROXYSAIL_OC_RESUME")
 	options := OpenConnectOptions{DisableDTLS: !dtls, DTLSCipherSuites: ciphers}
 	if resumeVersion != "" {
 		options.DTLSMode = "resume"
@@ -166,10 +166,10 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 			udpPort = port
 		}
 		config := fmt.Sprintf("auth = \"plain[passwd=%s]\"\nlisten-host = 127.0.0.1\ntcp-port = %d\nudp-port = %d\nrun-as-user = root\nrun-as-group = root\nsocket-file = %s\npid-file = %s\nserver-cert = %s\nserver-key = %s\nisolate-workers = false\ndevice = ocvpn\nipv4-network = 10.66.0.0/24\nipv6-network = fd66::/64\nipv6-subnet-prefix = 128\nmtu = 1500\nmax-clients = 8\nmax-same-clients = 4\ntry-mtu-discovery = false\nkeepalive = 20\ndpd = 30\ndtls-legacy = false\n", passwd, port, udpPort, filepath.Join(dir, "oc.sock"), filepath.Join(dir, "pid"), certPath, keyPath)
-		if os.Getenv("LANBOAT_OC_REKEY") == "1" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "1" {
 			config += "rekey-time = 4\nrekey-method = new-tunnel\n"
 		}
-		if os.Getenv("LANBOAT_OC_REKEY") == "ssl" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "ssl" {
 			config += "rekey-time = 4\nrekey-method = ssl\n"
 		}
 		if cstpSSL {
@@ -215,12 +215,12 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 		}()
 		ocWaitListening(t, portAddress("127.0.0.1", port))
 		browserTLS := TLSOptions{Enabled: true, Insecure: true}
-		if profile := os.Getenv("LANBOAT_OC_BROWSER"); profile != "" {
+		if profile := os.Getenv("PROXYSAIL_OC_BROWSER"); profile != "" {
 			browserTLS.UTLS = &BrowserTLSOptions{Enabled: true, Fingerprint: profile}
 		}
 		coreConfig := Config{DNS: DNSConfig{Servers: []DNSServer{{Type: "openconnect", Tag: "assigned", Endpoint: "proxy", AcceptSearchDomain: true}}, Timeout: "5s"}}
 		var client *Runtime
-		if os.Getenv("LANBOAT_OC_ENDPOINT") == "1" {
+		if os.Getenv("PROXYSAIL_OC_ENDPOINT") == "1" {
 			client = ocEndpointRuntime(t, ocEndpointOptions{Tag: "proxy", Server: "https://" + portAddress("127.0.0.1", port), Username: "client", Password: "private", OnDemand: true, OpenConnectOptions: options, TLS: ocEndpointTLS{CertificateAuthority: cert.Certificate, SystemTrustDisabled: true, TLSOptions: TLSOptions{ServerName: "example.com"}}}, coreConfig)
 		} else {
 			coreConfig.Outbounds = []Outbound{{Type: "openconnect", Tag: "proxy", Server: "127.0.0.1", ServerPort: port, Username: "client", Password: "private", TLS: browserTLS, OpenConnectOptions: options}}
@@ -359,7 +359,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 			}
 			t.Log("ocserv TLS1.2 CSTP original connection rekeyed", secured.generation.Load())
 		}
-		if os.Getenv("LANBOAT_OC_REKEY") == "ssl" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "ssl" {
 			previous := client.ocClients["proxy"].tunnel.Load()
 			t.Log("ocserv DTLS rekey advice", previous.dtlsRekeyAfter, previous.dtlsRekeyMethod)
 			if previous.dtlsRekeyMethod != "ssl" || previous.dtlsRekeyAfter <= 0 || previous.dtlsRekeyAfter > 20*time.Second {
@@ -379,7 +379,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 			wgRoundtripTCP(t, conn)
 			assertUDPAddress(t, client, []int{1, 4096, 60000}, masqueEcho(t, "udp", "10.66.0.1:0"))
 		}
-		if os.Getenv("LANBOAT_OC_REKEY") == "1" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "1" {
 			previous := client.ocClients["proxy"].tunnel.Load()
 			cookie := client.ocClients["proxy"].cookie
 			select {
@@ -409,7 +409,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 			t.Fatal("expected one OTP prompt", prompts)
 		}
 	})
-	if otp || noEtM || os.Getenv("LANBOAT_OC_REKEY") == "1" || os.Getenv("LANBOAT_OC_BROWSER") != "" {
+	if otp || noEtM || os.Getenv("PROXYSAIL_OC_REKEY") == "1" || os.Getenv("PROXYSAIL_OC_BROWSER") != "" {
 		return
 	}
 	// OpenConnect9.21's default policy omits CCM8 and PSK-AES256-CBC-SHA384.
@@ -422,7 +422,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 		out := testOutbound(t, Inbound{Type: "socks"}, proxy)
 		out.Username, out.Password = "", ""
 		in := Inbound{Type: "openconnect", Tag: "server", Listen: "127.0.0.1", MTU: 16376, TLS: certificate(t), Users: []User{{Username: "client", Password: "private"}}, OpenConnectOptions: options}
-		if os.Getenv("LANBOAT_OC_REKEY") == "ssl" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "ssl" {
 			in.DTLSRekeyTime = "2s"
 			in.DTLSRekeyMethod = "ssl"
 		}
@@ -636,7 +636,7 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 			}
 			t.Log("official OpenConnect TLS1.2 CSTP original connection rekeyed twice")
 		}
-		if os.Getenv("LANBOAT_OC_REKEY") == "ssl" {
+		if os.Getenv("PROXYSAIL_OC_REKEY") == "ssl" {
 			deadline := time.Now().Add(5 * time.Second)
 			for channel.generation.Load() == 0 && channel.ready.Load() && time.Now().Before(deadline) {
 				time.Sleep(20 * time.Millisecond)
@@ -661,9 +661,9 @@ func testOpenConnectReferenceNamespace(t *testing.T, dtls, otp, noEtM bool, ciph
 }
 
 func TestOpenConnectICMPNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_OC_ICMP_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_ICMP_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestOpenConnectICMPNamespace$", "-test.timeout=20s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_ICMP_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_ICMP_CHILD=1")
 		if b, e := cmd.CombinedOutput(); e != nil {
 			t.Fatalf("ICMP namespace: %v %s", e, b)
 		}

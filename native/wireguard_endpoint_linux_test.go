@@ -17,7 +17,7 @@ import (
 )
 
 func TestWireGuardEndpointKernelNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_WG_ENDPOINT_NAMESPACE") != "1" {
+	if os.Getenv("PROXYSAIL_WG_ENDPOINT_NAMESPACE") != "1" {
 		path, err := exec.LookPath("wg")
 		if err != nil {
 			t.Fatal(err)
@@ -31,7 +31,7 @@ func TestWireGuardEndpointKernelNamespace(t *testing.T) {
 			t.Fatal(err)
 		}
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestWireGuardEndpointKernelNamespace$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_WG_ENDPOINT_NAMESPACE=1", "LANBOAT_TEST_WG="+reference)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_WG_ENDPOINT_NAMESPACE=1", "PROXYSAIL_TEST_WG="+reference)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("WireGuard endpoint namespace: %v\n%s", err, out)

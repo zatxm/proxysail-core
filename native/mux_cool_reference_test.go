@@ -10,9 +10,9 @@ import (
 
 func xrayMuxReference(t *testing.T, cfg map[string]any, port uint16) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_XRAY")
+	binary := os.Getenv("PROXYSAIL_TEST_XRAY")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_XRAY required for external Mux.Cool interoperability")
+		t.Skip("PROXYSAIL_TEST_XRAY required for external Mux.Cool interoperability")
 	}
 	data, err := json.Marshal(cfg)
 	if err != nil {

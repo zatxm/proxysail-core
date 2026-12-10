@@ -55,7 +55,7 @@ func masqueEndpointClient(t *testing.T, server *Runtime, version int, strict boo
 		t.Fatal(err)
 	}
 	n, _ := shadowPort(port)
-	return masqueEndpointRuntime(t, map[string]any{"type": "masque-client", "tag": "proxy", "server": host, "server_port": n, "username": "client", "password": "private", "version": version, "disable_version_fallback": strict, "tls": TLSOptions{Enabled: true, Insecure: true}, "path": "/vpn/{target}/{ipproto}/", "headers": map[string]any{"X-Application": "lanboat", "X-Multi": []string{"one", "two"}}})
+	return masqueEndpointRuntime(t, map[string]any{"type": "masque-client", "tag": "proxy", "server": host, "server_port": n, "username": "client", "password": "private", "version": version, "disable_version_fallback": strict, "tls": TLSOptions{Enabled: true, Insecure: true}, "path": "/vpn/{target}/{ipproto}/", "headers": map[string]any{"X-Application": "proxysail", "X-Multi": []string{"one", "two"}}})
 }
 
 func TestMasqueEndpointVersions(t *testing.T) {

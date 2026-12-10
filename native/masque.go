@@ -429,7 +429,7 @@ func (r *Runtime) serveMasqueRequest(in Inbound, m *masqueSession, s *quicStream
 			}
 		}
 		if status == 407 {
-			headers = append(headers, [2]string{"proxy-authenticate", `Basic realm="Lanboat"`})
+			headers = append(headers, [2]string{"proxy-authenticate", `Basic realm="ProxySail"`})
 		}
 		e := h3WriteFrame(s, 1, h3Encode(headers))
 		if status != 200 {

@@ -1,4 +1,4 @@
-module lanboat-test/mieru-reference
+module proxysail-test/mieru-reference
 
 go 1.27.3
 

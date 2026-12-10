@@ -213,9 +213,9 @@ func TestHysteriaWechatAuthentication(t *testing.T) {
 
 func startHysteria1Reference(t *testing.T, config map[string]any, role, ready string) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_HYSTERIA1")
+	binary := os.Getenv("PROXYSAIL_TEST_HYSTERIA1")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_HYSTERIA1 required")
+		t.Fatal("PROXYSAIL_TEST_HYSTERIA1 required")
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")

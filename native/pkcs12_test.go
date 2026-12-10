@@ -37,12 +37,12 @@ func exportTestPKCS12(t testing.TB, cert, key, ca, password string, options ...s
 			t.Fatal(err)
 		}
 	}
-	args := []string{"pkcs12", "-export", "-in", filepath.Join(dir, "cert.pem"), "-inkey", filepath.Join(dir, "key.pem"), "-passout", "env:LANBOAT_P12_TEST_PASSWORD", "-iter", "32", "-name", "Lanboat test identity"}
+	args := []string{"pkcs12", "-export", "-in", filepath.Join(dir, "cert.pem"), "-inkey", filepath.Join(dir, "key.pem"), "-passout", "env:PROXYSAIL_P12_TEST_PASSWORD", "-iter", "32", "-name", "ProxySail test identity"}
 	if ca != "" {
 		args = append(args, "-certfile", filepath.Join(dir, "ca.pem"))
 	}
 	cmd := exec.Command("openssl", append(args, options...)...)
-	cmd.Env = append(os.Environ(), "LANBOAT_P12_TEST_PASSWORD="+password)
+	cmd.Env = append(os.Environ(), "PROXYSAIL_P12_TEST_PASSWORD="+password)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
@@ -238,11 +238,11 @@ func TestPKCS12MutualTLSProtocols(t *testing.T) {
 }
 
 func TestPKCS12OfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 is required for PKCS12 TLS interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 is required for PKCS12 TLS interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	f := newMutualTLSFixture(t)
 	serverP12 := base64.StdEncoding.EncodeToString(exportTestPKCS12(t, f.serverCert, f.serverKey, f.ca, "private"))
 	clientP12 := base64.StdEncoding.EncodeToString(exportTestPKCS12(t, f.clientCert, f.clientKey, f.ca, "private", "-legacy"))

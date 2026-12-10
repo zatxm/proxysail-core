@@ -17,15 +17,15 @@ import (
 var wsEarlyCarriers = []struct{ name, header, path string }{
 	{"path", "", "/early/"},
 	{"subprotocol", "Sec-WebSocket-Protocol", "/early/"},
-	{"custom-header", "X-Lanboat-Early", "/early?tag=1"},
+	{"custom-header", "X-ProxySail-Early", "/early?tag=1"},
 }
 
 func TestWSTrojanEarlyLimits(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, limit := range []int{1, 8, 55, 56, 57, 58, 59, 64, 128, 2048} {
 		t.Run(fmt.Sprint(limit), func(t *testing.T) {
 			in := testInbound(t, "trojan")
@@ -63,11 +63,11 @@ func TestWSEarlyDataTCPUDP(t *testing.T) {
 }
 
 func TestWSEarlyDataOfficial(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required for WebSocket early data interoperability")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required for WebSocket early data interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, protocol := range []string{"vmess", "vless", "trojan"} {
 		for _, carrier := range wsEarlyCarriers {
 			for _, direction := range []string{"client", "server"} {

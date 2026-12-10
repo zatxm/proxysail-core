@@ -266,7 +266,7 @@ func (r *resolver) writeDNSCache(path string, entries []savedDNSEntry) error {
 	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}
-	file, e := os.CreateTemp(filepath.Dir(path), ".lanboat-dns-*")
+	file, e := os.CreateTemp(filepath.Dir(path), ".proxysail-dns-*")
 	if e != nil {
 		return e
 	}

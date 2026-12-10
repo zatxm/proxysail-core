@@ -289,7 +289,7 @@ func TestOpenConnectEndpointFormAndIdentity(t *testing.T) {
 			var requests atomic.Int32
 			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				step := requests.Add(1)
-				if r.URL.EscapedPath() != "/portal%20name" || r.UserAgent() != "Lanboat-test/1" {
+				if r.URL.EscapedPath() != "/portal%20name" || r.UserAgent() != "ProxySail-test/1" {
 					t.Error("URL or User-Agent lost", r.URL, r.UserAgent())
 				}
 				if step == 1 && get && r.Method != "GET" {
@@ -323,7 +323,7 @@ func TestOpenConnectEndpointFormAndIdentity(t *testing.T) {
 				w.Write(b)
 			}))
 			defer server.Close()
-			ep := ocEndpointOptions{Tag: "proxy", Server: server.URL + "/portal%20name", OnDemand: true, XMLPostDisabled: get, ReportedOS: "linux-64", Version: "custom-version", UserAgent: "Lanboat-test/1", TLS: ocEndpointTLS{TLSOptions: TLSOptions{Insecure: true}}, FormEntries: []ocFormEntry{{SubmissionKey: "username", Value: "client"}, {FormID: "main", Name: "password", Value: "old"}, {SubmissionKey: "password", Promote: true}, {SubmissionKey: "opaque", Value: "bad"}}}
+			ep := ocEndpointOptions{Tag: "proxy", Server: server.URL + "/portal%20name", OnDemand: true, XMLPostDisabled: get, ReportedOS: "linux-64", Version: "custom-version", UserAgent: "ProxySail-test/1", TLS: ocEndpointTLS{TLSOptions: TLSOptions{Insecure: true}}, FormEntries: []ocFormEntry{{SubmissionKey: "username", Value: "client"}, {FormID: "main", Name: "password", Value: "old"}, {SubmissionKey: "password", Promote: true}, {SubmissionKey: "opaque", Value: "bad"}}}
 			r := ocEndpointRuntime(t, ep, Config{})
 			prompts := 0
 			r.SetOpenConnectAuthHandler(func(ctx context.Context, form OpenConnectAuthForm) (map[string]string, error) {

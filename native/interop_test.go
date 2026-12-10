@@ -14,9 +14,9 @@ import (
 
 func referenceRuntime(t *testing.T, config Config) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_REFERENCE")
+	binary := os.Getenv("PROXYSAIL_TEST_REFERENCE")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_REFERENCE is required for independent implementation interoperability tests")
+		t.Skip("PROXYSAIL_TEST_REFERENCE is required for independent implementation interoperability tests")
 	}
 	config.Log.Disabled = config.Log.Level == ""
 	data, err := json.Marshal(config)
@@ -146,8 +146,8 @@ func TestIndependentReferenceInterop(t *testing.T) {
 		}
 		for _, direction := range []string{"client", "server"} {
 			t.Run(name+"/"+direction, func(t *testing.T) {
-				if os.Getenv("LANBOAT_TEST_REFERENCE") == "" {
-					t.Skip("set LANBOAT_TEST_REFERENCE to an independent sing-box-compatible reference executable")
+				if os.Getenv("PROXYSAIL_TEST_REFERENCE") == "" {
+					t.Skip("set PROXYSAIL_TEST_REFERENCE to an independent sing-box-compatible reference executable")
 				}
 				in := testInbound(t, kind)
 				if test.method != "" {

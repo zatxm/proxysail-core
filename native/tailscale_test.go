@@ -311,9 +311,9 @@ func FuzzTailscaleBox(f *testing.F) {
 }
 
 func TestTailscaleOfficial(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_TAILSCALE")
+	binary := os.Getenv("PROXYSAIL_TEST_TAILSCALE")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_TAILSCALE must name the separately built official Tailscale test reference")
+		t.Fatal("PROXYSAIL_TEST_TAILSCALE must name the separately built official Tailscale test reference")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -356,7 +356,7 @@ func TestTailscaleOfficial(t *testing.T) {
 	}
 	for _, force := range []bool{true, false} {
 		t.Run(map[bool]string{true: "DERP", false: "Direct"}[force], func(t *testing.T) {
-			cfg := Config{Log: LogOptions{Disabled: true}, Endpoints: []Outbound{{Type: "tailscale", Tag: "ts", TailscaleOptions: TailscaleOptions{AuthKey: "test-only-auth", ControlURL: fixture.ControlURL, StateDirectory: t.TempDir(), TaildropDirectory: t.TempDir(), Hostname: "lanboat", ForceDERP: force}}}, Route: Route{Final: "ts"}}
+			cfg := Config{Log: LogOptions{Disabled: true}, Endpoints: []Outbound{{Type: "tailscale", Tag: "ts", TailscaleOptions: TailscaleOptions{AuthKey: "test-only-auth", ControlURL: fixture.ControlURL, StateDirectory: t.TempDir(), TaildropDirectory: t.TempDir(), Hostname: "proxysail", ForceDERP: force}}}, Route: Route{Final: "ts"}}
 			b, _ := json.Marshal(cfg)
 			r, e := New(ctx, b, nil)
 			if e != nil {

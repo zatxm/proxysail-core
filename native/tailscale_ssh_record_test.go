@@ -22,8 +22,8 @@ func TestTailscaleSSHRecordingReference(t *testing.T) {
 	if !tsSSHPlatform() {
 		return
 	}
-	t.Setenv("LANBOAT_TS_SSH", "1")
-	t.Setenv("LANBOAT_TS_RECORDING", "1")
+	t.Setenv("PROXYSAIL_TS_SSH", "1")
+	t.Setenv("PROXYSAIL_TS_RECORDING", "1")
 	control, decoder, input := startTSReference(t, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

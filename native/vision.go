@@ -19,7 +19,7 @@ func validateVision(kind, flow string, tls TLSOptions, transport Transport, mux 
 		return nil
 	}
 	if (kind != "vless" && kind != "trojan") || flow != visionFlow {
-		return errors.New("flow supports VLESS or Lanboat Trojan xtls-rprx-vision")
+		return errors.New("flow supports VLESS or ProxySail Trojan xtls-rprx-vision")
 	}
 	if !tls.Enabled || tls.MaxVersion != "" && tls.MaxVersion != "1.3" {
 		return errors.New("Vision requires TLS1.3")

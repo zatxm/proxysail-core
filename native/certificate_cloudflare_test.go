@@ -334,11 +334,11 @@ func TestOriginCAHotTrustAndRenewedHandshake(t *testing.T) {
 }
 
 func TestOriginCAOfficial(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required for Origin CA interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required for Origin CA interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	f := newOriginCAFixture(t)
 	for _, side := range []string{"client", "server"} {
 		for _, inline := range []bool{false, true} {

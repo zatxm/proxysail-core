@@ -14,7 +14,7 @@ import (
 	"sync"
 )
 
-// Inbound users use sing-box's alterId; retain Lanboat's earlier spelling.
+// Decode the VMess alter ID from either supported inbound field spelling.
 func (u *User) UnmarshalJSON(raw []byte) error {
 	type fields User
 	var value struct {

@@ -21,13 +21,13 @@ import (
 )
 
 func TestTUNAdvancedNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_TUN_PEER") == "1" {
+	if os.Getenv("PROXYSAIL_TUN_PEER") == "1" {
 		tunLANPeer(t)
 		return
 	}
-	if os.Getenv("LANBOAT_TUN_ADVANCED") != "1" {
+	if os.Getenv("PROXYSAIL_TUN_ADVANCED") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestTUNAdvancedNamespace$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_TUN_ADVANCED=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_TUN_ADVANCED=1")
 		b, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("advanced TUN namespace: %v\n%s", e, b)
@@ -53,7 +53,7 @@ func tunIP(t *testing.T, args ...string) {
 }
 func tunLANPeer(t *testing.T) {
 	input := bufio.NewScanner(os.Stdin)
-	fmt.Println("LANBOAT-PEER-START")
+	fmt.Println("PROXYSAIL-PEER-START")
 	if !input.Scan() {
 		t.Fatal("missing peer setup")
 	}
@@ -83,7 +83,7 @@ func tunLANPeer(t *testing.T) {
 			go func() { defer c.Close(); io.Copy(c, c) }()
 		}
 	}()
-	fmt.Println("LANBOAT-PEER-READY")
+	fmt.Println("PROXYSAIL-PEER-READY")
 	for input.Scan() {
 		command := input.Text()
 		if command == "stop" {
@@ -102,12 +102,12 @@ func tunLANPeer(t *testing.T) {
 			}
 			c.Close()
 		}
-		fmt.Println("LANBOAT-RESULT", e == nil)
+		fmt.Println("PROXYSAIL-RESULT", e == nil)
 	}
 }
 func testTUNKernels(t *testing.T) {
 	cmd := exec.Command("unshare", "-n", os.Args[0], "-test.run", "^TestTUNAdvancedNamespace$", "-test.timeout=75s")
-	cmd.Env = append(os.Environ(), "LANBOAT_TUN_PEER=1")
+	cmd.Env = append(os.Environ(), "PROXYSAIL_TUN_PEER=1")
 	cmd.Stderr = os.Stderr
 	out, e := cmd.StdoutPipe()
 	if e != nil {
@@ -132,7 +132,7 @@ func testTUNKernels(t *testing.T) {
 		t.Fatal("peer exited waiting for", prefix, scanner.Err())
 		return ""
 	}
-	read("LANBOAT-PEER-START")
+	read("PROXYSAIL-PEER-START")
 	tunIP(t, "link", "add", "lbhost", "type", "veth", "peer", "name", "lbpeer")
 	defer exec.Command("/usr/sbin/ip", "link", "del", "lbhost").Run()
 	tunIP(t, "link", "set", "lbpeer", "netns", strconv.Itoa(cmd.Process.Pid))
@@ -140,7 +140,7 @@ func testTUNKernels(t *testing.T) {
 	tunIP(t, "addr", "add", "10.77.0.1/24", "dev", "lbhost")
 	tunIP(t, "-6", "addr", "add", "fd77::1/64", "dev", "lbhost", "nodad")
 	io.WriteString(input, "setup\n")
-	read("LANBOAT-PEER-READY")
+	read("PROXYSAIL-PEER-READY")
 	for _, path := range []string{"/proc/sys/net/ipv4/ip_forward", "/proc/sys/net/ipv6/conf/all/forwarding"} {
 		if e = os.WriteFile(path, []byte("1"), 0600); e != nil {
 			t.Fatal(e)
@@ -309,7 +309,7 @@ func testTUNKernels(t *testing.T) {
 				r := newTestRuntime(t, Config{Inbounds: []Inbound{in}, Outbounds: []Outbound{outbound}})
 				for _, dest := range []string{"203.0.113.21:443", "[2001:db8::21]:443"} {
 					io.WriteString(input, dest+"\n")
-					okay := read("LANBOAT-RESULT") == "true"
+					okay := read("PROXYSAIL-RESULT") == "true"
 					if okay != v.want {
 						t.Fatal(dest, okay, v.want)
 					}

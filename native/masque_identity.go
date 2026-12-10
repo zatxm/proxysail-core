@@ -51,7 +51,7 @@ func prepareMasqueIdentity(o *Outbound) error {
 		if e != nil {
 			return e
 		}
-		template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "Lanboat MASQUE"}, NotBefore: time.Now().Add(-5 * time.Minute), NotAfter: time.Now().AddDate(10, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, BasicConstraintsValid: true}
+		template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "ProxySail MASQUE"}, NotBefore: time.Now().Add(-5 * time.Minute), NotAfter: time.Now().AddDate(10, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, BasicConstraintsValid: true}
 		certificate, e := x509.CreateCertificate(rand.Reader, template, template, &ec.PublicKey, ec)
 		if e != nil {
 			return e

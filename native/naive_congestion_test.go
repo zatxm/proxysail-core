@@ -141,11 +141,11 @@ func TestNaiveQUICCongestionIndependent(t *testing.T) {
 }
 
 func TestNaiveQUICCongestionReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
-	if ref == "" || os.Getenv("LANBOAT_TEST_NAIVE") == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 and LANBOAT_TEST_NAIVE required")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
+	if ref == "" || os.Getenv("PROXYSAIL_TEST_NAIVE") == "" {
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 and PROXYSAIL_TEST_NAIVE required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	f := newMutualTLSFixture(t)
 	for _, algorithm := range []string{"", "cubic", "bbr", "bbr2", "reno"} {
 		t.Run("client/"+algorithm, func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestNaiveQUICCongestionReference(t *testing.T) {
 			}
 			t.Setenv("SSL_CERT_FILE", ca)
 			local := portAddress("127.0.0.1", unusedPort(t))
-			startTrustReference(t, "LANBOAT_TEST_NAIVE", "--listen=socks://"+local, "--proxy=quic://client:private@example.com:"+port, "--host-resolver-rules=MAP example.com 127.0.0.1", "--log")
+			startTrustReference(t, "PROXYSAIL_TEST_NAIVE", "--listen=socks://"+local, "--proxy=quic://client:private@example.com:"+port, "--host-resolver-rules=MAP example.com 127.0.0.1", "--log")
 			waitPort(t, local)
 			out := testOutbound(t, Inbound{Type: "socks"}, local)
 			out.Username, out.Password = "", ""

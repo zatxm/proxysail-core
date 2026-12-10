@@ -26,7 +26,7 @@ func (t *tunTunnel) configureMonitor() error {
 		syscall.Close(fd)
 		return e
 	}
-	f := os.NewFile(uintptr(fd), "lanboat-network-events")
+	f := os.NewFile(uintptr(fd), "proxysail-network-events")
 	if t.runtime.namespaceKernelOnly {
 		t.namespaceMonitor = f
 	}

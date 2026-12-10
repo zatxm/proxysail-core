@@ -24,7 +24,7 @@ func TestQUICBBRReceiveBurstLoss(t *testing.T) {
 		raw.Close()
 		t.Fatal(err)
 	}
-	client, err := dialQUIC(ctx, context.Background(), raw, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}, options)
+	client, err := dialQUIC(ctx, context.Background(), raw, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}, options)
 	if err != nil {
 		t.Fatal(err)
 	}

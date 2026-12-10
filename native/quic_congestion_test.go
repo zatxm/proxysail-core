@@ -247,7 +247,7 @@ func TestQUICCubicLossRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	loss := &quicLossConn{Conn: raw}
-	client, err := dialQUIC(ctx, context.Background(), loss, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}, quicOptions{cubic: true})
+	client, err := dialQUIC(ctx, context.Background(), loss, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}, quicOptions{cubic: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -125,11 +125,11 @@ func TestSniffSSHOpenSSH(t *testing.T) {
 }
 
 func TestSniffSSHReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", reference)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", reference)
 	for _, name := range []string{"OpenSSH_10.0p2", "OpenSSH_10.0p2 Debian-7 comment", "dropbear_2025.88", "Go"} {
 		t.Run(name, func(t *testing.T) {
 			host, port := splitTestAddress(t, tcpEcho(t))

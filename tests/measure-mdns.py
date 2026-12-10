@@ -156,7 +156,7 @@ def main():
     command('ip', 'link', 'set', 'mdns0', 'up', 'multicast', 'on')
     close = [responder(False), responder(True)]
     try:
-        with tempfile.TemporaryDirectory(prefix='lanboat-mdns-measure-') as directory:
+        with tempfile.TemporaryDirectory(prefix='proxysail-mdns-measure-') as directory:
             scenarios = [measure(Path(directory), cached) for cached in [False, True]]
         print(json.dumps(dict(binary_sha256=hashlib.sha256(BINARY.read_bytes()).hexdigest(),
                               probe_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

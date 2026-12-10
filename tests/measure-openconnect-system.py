@@ -22,7 +22,7 @@ def main():
         subprocess.run(['unshare', '-Urn', sys.executable, __file__, '--namespace'], check=True, cwd=ROOT)
         return
     probe.command('ip', 'link', 'set', 'lo', 'up')
-    with tempfile.TemporaryDirectory(prefix='lanboat-openconnect-system-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-openconnect-system-') as directory:
         work = Path(directory)
         probe.command('openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
                       '-keyout', str(work/'key.pem'), '-out', str(work/'cert.pem'), '-subj', '/CN=localhost', '-days', '1')

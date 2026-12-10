@@ -57,7 +57,7 @@ func TestDialOptionsDeadlineIncludesResolution(t *testing.T) {
 }
 
 func TestDialOptionsInvalidInterfaceDoesNotBypass(t *testing.T) {
-	r := newTestRuntime(t, Config{Outbounds: []Outbound{{Type: "direct", DialOptions: DialOptions{BindInterface: "lanboat-missing-interface"}}}})
+	r := newTestRuntime(t, Config{Outbounds: []Outbound{{Type: "direct", DialOptions: DialOptions{BindInterface: "proxysail-missing-interface"}}}})
 	conn, err := r.Dial(context.Background(), "tcp", tcpEcho(t))
 	if err == nil {
 		conn.Close()

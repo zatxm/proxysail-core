@@ -8,19 +8,19 @@ import (
 )
 
 func TestOpenConnectEndpointCSTPReferenceNamespace(t *testing.T) {
-	t.Setenv("LANBOAT_OC_ENDPOINT", "1")
+	t.Setenv("PROXYSAIL_OC_ENDPOINT", "1")
 	testOpenConnectReferenceNamespace(t, false, false, false)
 }
 
 func TestOpenConnectEndpointDTLSReferenceNamespace(t *testing.T) {
-	t.Setenv("LANBOAT_OC_ENDPOINT", "1")
+	t.Setenv("PROXYSAIL_OC_ENDPOINT", "1")
 	testOpenConnectReferenceNamespace(t, false, true, false)
 }
 
 func TestOpenConnectEndpointSystemNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_OC_EP_SYSTEM_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_EP_SYSTEM_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestOpenConnectEndpointSystemNamespace$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_EP_SYSTEM_CHILD=1", "LANBOAT_OC_ENDPOINT=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_EP_SYSTEM_CHILD=1", "PROXYSAIL_OC_ENDPOINT=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("OpenConnect endpoint system namespace: %v\n%s", err, out)

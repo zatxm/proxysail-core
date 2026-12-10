@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = Path(os.environ.get('LANBOAT_TEST_TAILSCALE', ROOT / '.cache/tailscale-reference'))
+REFERENCE = Path(os.environ.get('PROXYSAIL_TEST_TAILSCALE', ROOT / '.cache/tailscale-reference'))
 spec = importlib.util.spec_from_file_location('measure', ROOT / 'scripts/measure-independent.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
@@ -26,11 +26,11 @@ write_text, popen = Path.write_text, subprocess.Popen
 rows = []
 
 try:
-    with tempfile.TemporaryDirectory(prefix='lanboat-tailscale-cert-resource-') as temp:
+    with tempfile.TemporaryDirectory(prefix='proxysail-tailscale-cert-resource-') as temp:
         work = Path(temp)
         with (work / 'control.log').open('w') as log:
-            env = dict(os.environ, LANBOAT_TS_CERTIFICATE='1', LANBOAT_TS_CERTIFICATE_DOMAINS='[]',
-                       LANBOAT_TS_CERTIFICATE_CALLBACK='http://127.0.0.1:1', TS_DISABLE_LOGTAIL='true')
+            env = dict(os.environ, PROXYSAIL_TS_CERTIFICATE='1', PROXYSAIL_TS_CERTIFICATE_DOMAINS='[]',
+                       PROXYSAIL_TS_CERTIFICATE_CALLBACK='http://127.0.0.1:1', TS_DISABLE_LOGTAIL='true')
             reference = popen([str(REFERENCE)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=log, text=True)
             try:

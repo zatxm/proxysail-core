@@ -123,7 +123,7 @@ func (d *masqueHPACK) decode(block []byte) ([][2]string, error) {
 	return fields, nil
 }
 
-const masqueProtocolHeader = "x-lanboat-masque-protocol"
+const masqueProtocolHeader = "x-proxysail-masque-protocol"
 
 func masqueRewriteHeaders(fields [][2]string) ([]byte, error) {
 	pseudo := map[string]string{}

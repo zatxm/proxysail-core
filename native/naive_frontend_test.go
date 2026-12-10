@@ -312,8 +312,8 @@ func TestNaiveFrontendHTTP3ConnectBoundary(t *testing.T) {
 }
 
 func TestNaiveFrontendOfficialReference(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_NAIVE") == "" {
-		t.Fatal("LANBOAT_TEST_NAIVE required")
+	if os.Getenv("PROXYSAIL_TEST_NAIVE") == "" {
+		t.Fatal("PROXYSAIL_TEST_NAIVE required")
 	}
 	for _, quic := range []bool{false, true} {
 		t.Run(fmt.Sprint(quic), func(t *testing.T) {
@@ -339,7 +339,7 @@ func TestNaiveFrontendOfficialReference(t *testing.T) {
 			if quic {
 				protocol, version = "quic", 3
 			}
-			startTrustReference(t, "LANBOAT_TEST_NAIVE", "--listen=socks://"+local, "--proxy="+protocol+"://client:private@example.com:"+port, "--host-resolver-rules=MAP example.com 127.0.0.1", "--log")
+			startTrustReference(t, "PROXYSAIL_TEST_NAIVE", "--listen=socks://"+local, "--proxy="+protocol+"://client:private@example.com:"+port, "--host-resolver-rules=MAP example.com 127.0.0.1", "--log")
 			waitPort(t, local)
 			out := testOutbound(t, Inbound{Type: "socks"}, local)
 			out.Username, out.Password = "", ""

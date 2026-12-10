@@ -117,9 +117,9 @@ func TestJuicityOfficialServerInterop(t *testing.T) {
 	}
 }
 func testJuicityOfficialServer(t *testing.T, algorithm string) {
-	ref := os.Getenv("LANBOAT_TEST_JUICITY")
+	ref := os.Getenv("PROXYSAIL_TEST_JUICITY")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_JUICITY not set")
+		t.Skip("PROXYSAIL_TEST_JUICITY not set")
 	}
 	in := juicityInbound(t)
 	dir := t.TempDir()
@@ -165,9 +165,9 @@ func TestJuicityOfficialClientInterop(t *testing.T) {
 	}
 }
 func testJuicityOfficialClient(t *testing.T, algorithm string) {
-	ref := os.Getenv("LANBOAT_TEST_JUICITY_CLIENT")
+	ref := os.Getenv("PROXYSAIL_TEST_JUICITY_CLIENT")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_JUICITY_CLIENT not set")
+		t.Skip("PROXYSAIL_TEST_JUICITY_CLIENT not set")
 	}
 	in := juicityInbound(t)
 	in.CongestionControl = algorithm

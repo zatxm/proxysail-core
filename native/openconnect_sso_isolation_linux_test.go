@@ -15,7 +15,7 @@ func isolateOpenConnectSSO(t *testing.T) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parent := os.Getenv("LANBOAT_TEST_SSO_PARENT_NETNS"); parent != "" {
+	if parent := os.Getenv("PROXYSAIL_TEST_SSO_PARENT_NETNS"); parent != "" {
 		if parent == current {
 			t.Fatal("SSO test must not modify the host network namespace")
 		}
@@ -27,7 +27,7 @@ func isolateOpenConnectSSO(t *testing.T) bool {
 		return false
 	}
 	cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v", "-test.timeout=90s")
-	cmd.Env = append(os.Environ(), "LANBOAT_TEST_SSO_PARENT_NETNS="+current)
+	cmd.Env = append(os.Environ(), "PROXYSAIL_TEST_SSO_PARENT_NETNS="+current)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("isolated SSO test:%v\n%s", err, output)

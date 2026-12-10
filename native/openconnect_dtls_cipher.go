@@ -102,7 +102,7 @@ func (o OpenConnectOptions) dtlsNegotiation() string {
 		return strings.Join(names, ":")
 	}
 	if o.DTLSVersion == "1.3" {
-		return "LANBOAT-DTLS13-PSK"
+		return "PROXYSAIL-DTLS13-PSK"
 	}
 	return "PSK-NEGOTIATE"
 }

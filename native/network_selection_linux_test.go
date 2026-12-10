@@ -17,9 +17,9 @@ import (
 )
 
 func TestNetworkStrategyLinuxNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_MULTINET_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_MULTINET_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestNetworkStrategyLinuxNamespace$", "-test.v", "-test.timeout=120s")
-		cmd.Env = append(os.Environ(), "LANBOAT_MULTINET_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_MULTINET_CHILD=1")
 		b, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("multi-network namespace: %v %s", e, b)

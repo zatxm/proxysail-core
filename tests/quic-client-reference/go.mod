@@ -1,4 +1,4 @@
-module lanboat-quic-client-reference
+module proxysail-quic-client-reference
 
 go 1.27.3
 

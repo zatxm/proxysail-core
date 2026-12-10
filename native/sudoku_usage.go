@@ -89,7 +89,7 @@ func (s *sudokuUsers) save() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".lanboat-sudoku-usage-*")
+	f, err := os.CreateTemp(filepath.Dir(s.path), ".proxysail-sudoku-usage-*")
 	if err != nil {
 		return err
 	}

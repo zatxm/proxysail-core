@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test-only IDEA oracle using the system libgcrypt, never linked into Lanboat."""
+"""Test-only IDEA oracle using the system libgcrypt, never linked into ProxySail."""
 import ctypes as c
 import ctypes.util
 import json

@@ -76,7 +76,7 @@ def measure(work, mode):
     path.write_text(json.dumps(config))
     log = (work / f'{mode}.log').open('w+')
     core = subprocess.Popen([str(BINARY), 'run', '-c', str(path)], stdout=log, stderr=log)
-    payload = b'Lanboat direct transfer\n' * 3000 if tcp else b'direct-udp' * 140
+    payload = b'ProxySail direct transfer\n' * 3000 if tcp else b'direct-udp' * 140
 
     def transfer(index):
         query = payload

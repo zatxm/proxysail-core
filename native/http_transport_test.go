@@ -122,7 +122,7 @@ func FuzzVMessInstruction(f *testing.F) {
 
 func FuzzTransportConfig(f *testing.F) {
 	f.Add([]byte(`{"type":"ws","path":"/proxy"}`))
-	f.Add([]byte(`{"type":"grpc","service_name":"lanboat"}`))
+	f.Add([]byte(`{"type":"grpc","service_name":"proxysail"}`))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		var transport Transport
 		if json.Unmarshal(raw, &transport) == nil {

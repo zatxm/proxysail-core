@@ -168,7 +168,7 @@ func (a *tsPeerAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		identity = strconv.FormatInt(node.ID, 10)
 	}
 	id := sha256.Sum256([]byte(identity))
-	dir := ".lanboat-partial-" + hex.EncodeToString(id[:])
+	dir := ".proxysail-partial-" + hex.EncodeToString(id[:])
 	if r.Method == "GET" && name == "" {
 		a.listPartials(w, dir)
 		return

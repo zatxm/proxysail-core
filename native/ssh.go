@@ -237,7 +237,7 @@ func (w *sshWire) authServer(in Inbound) error {
 			if r.err != nil || len(r.b) != 0 {
 				return errors.New("invalid SSH interactive request")
 			}
-			challenge := sshInt(sshText(sshText(sshText([]byte{60}, "Lanboat"), ""), ""), 1)
+			challenge := sshInt(sshText(sshText(sshText([]byte{60}, "ProxySail"), ""), ""), 1)
 			if e = w.writePacket(append(sshText(challenge, "Password: "), 0)); e != nil {
 				return e
 			}
@@ -814,7 +814,7 @@ func (r *Runtime) sshDial(ctx context.Context, o Outbound, network, address stri
 		}
 		extra = sshInt(sshText(sshInt(sshText(nil, h), uint32(port)), "127.0.0.1"), 0)
 	} else {
-		kind = "udp-forward@lanboat"
+		kind = "udp-forward@proxysail"
 	}
 	c, e := s.open(ctx, kind, extra)
 	if e != nil {
@@ -855,7 +855,7 @@ func (r *Runtime) serveSSH(in Inbound, raw net.Conn, q request) error {
 			} else {
 				e = errors.New("invalid SSH forwarding address")
 			}
-		} else if kind != "udp-forward@lanboat" || len(extra) != 0 {
+		} else if kind != "udp-forward@proxysail" || len(extra) != 0 {
 			e = errors.New("SSH channel type denied")
 		}
 		if e != nil {
@@ -868,7 +868,7 @@ func (r *Runtime) serveSSH(in Inbound, raw net.Conn, q request) error {
 			}
 			return
 		}
-		if kind == "udp-forward@lanboat" {
+		if kind == "udp-forward@proxysail" {
 			r.serveStreamPackets(c, query, true)
 		} else {
 			r.relay(c, remote)

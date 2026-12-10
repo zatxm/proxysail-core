@@ -16,9 +16,9 @@ import (
 )
 
 func TestTrustTunnelICMPNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_TRUST_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_TRUST_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestTrustTunnelICMPNamespace$", "-test.v", "-test.timeout=35s")
-		cmd.Env = append(os.Environ(), "LANBOAT_TRUST_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_TRUST_CHILD=1")
 		out, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("TrustTunnel ICMP namespace: %v\n%s", e, out)
@@ -39,7 +39,7 @@ func TestTrustTunnelICMPNamespace(t *testing.T) {
 	for _, version := range []int{2, 3} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			_, client := trustPair(t, version)
-			if os.Getenv("LANBOAT_TEST_TRUST_SERVER") != "" {
+			if os.Getenv("PROXYSAIL_TEST_TRUST_SERVER") != "" {
 				f := newMutualTLSFixture(t)
 				in := Inbound{Type: "trusttunnel", Tag: "server", Listen: "127.0.0.1", ListenPort: unusedPort(t)}
 				startTrustEndpoint(t, f, in, true)

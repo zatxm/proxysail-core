@@ -32,25 +32,25 @@ import (
 )
 
 func main() {
-	if os.Getenv("LANBOAT_TS_CERTIFICATE") == "1" {
+	if os.Getenv("PROXYSAIL_TS_CERTIFICATE") == "1" {
 		certificateOracle()
 		return
 	}
-	if os.Getenv("LANBOAT_TS_LOCK_NOISE") == "1" {
+	if os.Getenv("PROXYSAIL_TS_LOCK_NOISE") == "1" {
 		lockNoiseOracle()
 		return
 	}
-	if os.Getenv("LANBOAT_TS_LOCK_ORACLE") == "1" {
+	if os.Getenv("PROXYSAIL_TS_LOCK_ORACLE") == "1" {
 		lockOracle()
 		return
 	}
-	if os.Getenv("LANBOAT_TS_RELAY_ORACLE") == "1" {
+	if os.Getenv("PROXYSAIL_TS_RELAY_ORACLE") == "1" {
 		relayOracle()
 		return
 	}
 	log.SetOutput(os.Stderr)
 	quiet := func(format string, args ...any) {
-		if os.Getenv("LANBOAT_TS_DEBUG") == "1" {
+		if os.Getenv("PROXYSAIL_TS_DEBUG") == "1" {
 			log.Printf(format, args...)
 		}
 	}
@@ -63,8 +63,8 @@ func main() {
 	pin := sha256.Sum256(ds.Certificate().Raw)
 	control := &testcontrol.Server{RequireAuthKey: "test-only-auth", AllNodesSameUser: true, MagicDNSDomain: "test.ts.net", Logf: quiet, DERPMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{1: {RegionID: 1, RegionCode: "local", Nodes: []*tailcfg.DERPNode{{Name: "local", RegionID: 1, HostName: "127.0.0.1", DERPPort: dp, STUNPort: -1, CertName: "sha256-raw:" + hex.EncodeToString(pin[:])}}}}}}
 
-	control.PeerRelayGrants = os.Getenv("LANBOAT_TS_RELAY") == "1"
-	if os.Getenv("LANBOAT_TS_SSH") == "1" {
+	control.PeerRelayGrants = os.Getenv("PROXYSAIL_TS_RELAY") == "1"
+	if os.Getenv("PROXYSAIL_TS_SSH") == "1" {
 		u, e := user.Current()
 		must(e)
 		control.SSHPolicy = &tailcfg.SSHPolicy{Rules: []*tailcfg.SSHRule{{Principals: []*tailcfg.SSHPrincipal{{Any: true}}, SSHUsers: map[string]string{u.Username: u.Username}, Action: &tailcfg.SSHAction{Accept: true, AllowLocalPortForwarding: true, AllowRemotePortForwarding: true, AllowAgentForwarding: true}, AcceptEnv: []string{"LANG", "LC_*"}}}}
@@ -72,7 +72,7 @@ func main() {
 	cs := httptest.NewServer(control)
 	control.HTTPTestServer = cs
 	defer cs.Close()
-	if os.Getenv("LANBOAT_TS_INTERACTIVE") == "1" {
+	if os.Getenv("PROXYSAIL_TS_INTERACTIVE") == "1" {
 		control.RequireAuthKey = ""
 		control.RequireAuth = true
 		json.NewEncoder(os.Stdout).Encode(map[string]string{"control_url": cs.URL})
@@ -82,7 +82,7 @@ func main() {
 		}
 		return
 	}
-	dir, e := os.MkdirTemp("", "lanboat-ts-reference-")
+	dir, e := os.MkdirTemp("", "proxysail-ts-reference-")
 	must(e)
 	defer os.RemoveAll(dir)
 	s := &tsnet.Server{Dir: dir, Hostname: "reference", AuthKey: "test-only-auth", ControlURL: cs.URL, Logf: quiet, UserLogf: quiet, Ephemeral: true}
@@ -91,7 +91,7 @@ func main() {
 	defer cancel()
 	status, e := s.Up(ctx)
 	must(e)
-	if os.Getenv("LANBOAT_TS_DNS") == "1" {
+	if os.Getenv("PROXYSAIL_TS_DNS") == "1" {
 		must(startDNSReference(s, status.TailscaleIPs))
 	}
 	routes := []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")}
@@ -100,14 +100,14 @@ func main() {
 	_, e = lc.EditPrefs(ctx, &ipn.MaskedPrefs{Prefs: ipn.Prefs{AdvertiseRoutes: routes, RouteAll: true}, AdvertiseRoutesSet: true, RouteAllSet: true})
 	must(e)
 	var recording *sshRecordHarness
-	if os.Getenv("LANBOAT_TS_RECORDING") == "1" {
+	if os.Getenv("PROXYSAIL_TS_RECORDING") == "1" {
 		recording = &sshRecordHarness{}
 		must(recording.start(s))
 		defer recording.close()
 	}
 	var relay *tsnet.Server
-	if os.Getenv("LANBOAT_TS_OFFICIAL_RELAY") == "1" {
-		relayDir, e := os.MkdirTemp("", "lanboat-relay-reference-")
+	if os.Getenv("PROXYSAIL_TS_OFFICIAL_RELAY") == "1" {
+		relayDir, e := os.MkdirTemp("", "proxysail-relay-reference-")
 		must(e)
 		defer os.RemoveAll(relayDir)
 		relay = &tsnet.Server{Dir: relayDir, Hostname: "relay-reference", AuthKey: "test-only-auth", ControlURL: cs.URL, Logf: quiet, UserLogf: quiet, Ephemeral: true}

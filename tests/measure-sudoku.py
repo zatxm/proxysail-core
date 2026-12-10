@@ -16,7 +16,7 @@ binary_hash = hashlib.sha256(measure.BINARY.read_bytes()).hexdigest()
 origin = measure.OriginServer(('127.0.0.1', 0), measure.Origin)
 threading.Thread(target=origin.serve_forever, daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix='lanboat-sudoku-resource-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-sudoku-resource-') as directory:
         work = Path(directory)
         subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes',
                         '-keyout',str(work/'key.pem'),'-out',str(work/'cert.pem'),'-subj','/CN=localhost',

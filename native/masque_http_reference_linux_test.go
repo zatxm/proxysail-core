@@ -17,9 +17,9 @@ import (
 
 func masqueOfficial(t *testing.T, document map[string]any, address string) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required for MASQUE HTTP interoperability")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required for MASQUE HTTP interoperability")
 	}
 	data, e := json.Marshal(document)
 	if e != nil {
@@ -86,9 +86,9 @@ func testMasqueHTTPOfficial(t *testing.T, cleartext bool, tune ...bool) {
 		}
 		return ep
 	}
-	if os.Getenv("LANBOAT_MASQUE_HTTP_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_MASQUE_HTTP_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=60s")
-		cmd.Env = append(os.Environ(), "LANBOAT_MASQUE_HTTP_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_MASQUE_HTTP_CHILD=1")
 		if out, e := cmd.CombinedOutput(); e != nil {
 			t.Fatalf("isolated MASQUE HTTP: %v\n%s", e, out)
 		} else {
@@ -181,7 +181,7 @@ func testMasqueHTTPOfficial(t *testing.T, cleartext bool, tune ...bool) {
 		t.Run(serverCase, func(t *testing.T) {
 			if cleartext && version == 2 {
 				// The pinned upstream client rejects this mode before opening a socket.
-				binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+				binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 				path := filepath.Join(t.TempDir(), "unsupported-http2-client.json")
 				data := []byte(`{"endpoints":[{"type":"masque-client","server":"127.0.0.1","server_port":443,"version":2,"disable_version_fallback":true}]}`)
 				if err := os.WriteFile(path, data, 0600); err != nil {

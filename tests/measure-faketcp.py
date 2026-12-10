@@ -11,9 +11,9 @@ import tempfile
 import threading
 
 ROOT = Path(__file__).resolve().parents[1]
-if os.environ.get('LANBOAT_FAKETCP_MEASURE') != '1':
+if os.environ.get('PROXYSAIL_FAKETCP_MEASURE') != '1':
     command = ['unshare', '-Urn', sys.executable, str(Path(__file__).resolve())]
-    raise SystemExit(subprocess.call(command, env=dict(os.environ, LANBOAT_FAKETCP_MEASURE='1')))
+    raise SystemExit(subprocess.call(command, env=dict(os.environ, PROXYSAIL_FAKETCP_MEASURE='1')))
 
 subprocess.run(['ip', 'link', 'set', 'lo', 'up'], check=True)
 spec = importlib.util.spec_from_file_location('measure', ROOT/'scripts/measure-independent.py')
@@ -22,7 +22,7 @@ spec.loader.exec_module(measure)
 origin = measure.OriginServer(('127.0.0.1', 0), measure.Origin)
 threading.Thread(target=origin.serve_forever, daemon=True).start()
 try:
-    with tempfile.TemporaryDirectory(prefix='lanboat-faketcp-measure-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-faketcp-measure-') as directory:
         work = Path(directory)
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', str(work/'key.pem'), '-out', str(work/'cert.pem'), '-subj', '/CN=localhost', '-days', '1'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         scenarios = [measure.scenario(name, origin, work) for name in ('hysteria-faketcp', 'hysteria-faketcp-xplus')]

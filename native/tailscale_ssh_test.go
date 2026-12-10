@@ -22,7 +22,7 @@ func TestTailscaleSSHReference(t *testing.T) {
 	if !tsSSHPlatform() {
 		t.Skip("SSH server supports Linux/macOS")
 	}
-	t.Setenv("LANBOAT_TS_SSH", "1")
+	t.Setenv("PROXYSAIL_TS_SSH", "1")
 	url, decoder, input := startTSReference(t, false)
 	r := newTestRuntime(t, Config{Endpoints: []Outbound{{Type: "tailscale", Tag: "ts", TailscaleOptions: TailscaleOptions{AuthKey: "test-only-auth", ControlURL: url, StateDirectory: t.TempDir(), ForceDERP: true, Hostname: "ssh-native", SSHServer: TailscaleSSHOptions{Enabled: true}}}}, Route: Route{Final: "ts"}})
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -68,8 +68,8 @@ func TestTailscaleSSHReference(t *testing.T) {
 		e := cmd.Run()
 		return out.String(), stderr.String(), e
 	}
-	out, stderr, e := ssh("printf lanboat-ssh; printf lanboat-stderr >&2; exit 7", false)
-	if e == nil || out != "lanboat-ssh" || stderr != "lanboat-stderr" {
+	out, stderr, e := ssh("printf proxysail-ssh; printf proxysail-stderr >&2; exit 7", false)
+	if e == nil || out != "proxysail-ssh" || stderr != "proxysail-stderr" {
 		t.Fatalf("exec: %q stderr=%q err=%v", out, stderr, e)
 	}
 	out, stderr, e = ssh("stty size; printf pty-output", true)

@@ -79,9 +79,9 @@ func newTailscaleCertificateFixture(t *testing.T) *tailscaleCertificateFixture {
 		io.WriteString(w, "{}")
 	}))
 	t.Cleanup(api.Close)
-	t.Setenv("LANBOAT_TS_CERTIFICATE", "1")
-	t.Setenv("LANBOAT_TS_CERTIFICATE_DOMAINS", `["alias.test.ts.net"]`)
-	t.Setenv("LANBOAT_TS_CERTIFICATE_CALLBACK", api.URL)
+	t.Setenv("PROXYSAIL_TS_CERTIFICATE", "1")
+	t.Setenv("PROXYSAIL_TS_CERTIFICATE_DOMAINS", `["alias.test.ts.net"]`)
+	t.Setenv("PROXYSAIL_TS_CERTIFICATE_CALLBACK", api.URL)
 	f.control, f.decoder, f.input = startTSReference(t, false)
 	return f
 }

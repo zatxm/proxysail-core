@@ -218,7 +218,7 @@ func (c *tailscaleClient) hostinfo() map[string]any {
 	}
 	slices.Sort(routes)
 	routes = slices.Compact(routes)
-	info := map[string]any{"IPNVersion": "lanboat-" + Version, "Hostname": host, "OS": runtime.GOOS, "GoArch": runtime.GOARCH, "NetInfo": map[string]any{"PreferredDERP": home}, "RoutableIPs": routes, "RequestTags": c.o.AdvertiseTags}
+	info := map[string]any{"IPNVersion": "proxysail-" + Version, "Hostname": host, "OS": runtime.GOOS, "GoArch": runtime.GOARCH, "NetInfo": map[string]any{"PreferredDERP": home}, "RoutableIPs": routes, "RequestTags": c.o.AdvertiseTags}
 	info["PeerRelay"] = c.o.RelayServerPort != 0
 	if c.ssh != nil {
 		info["sshHostKeys"] = []string{c.ssh.publicKey()}

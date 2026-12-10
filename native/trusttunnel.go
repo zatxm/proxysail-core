@@ -179,7 +179,7 @@ func (c *trustClient) connect(ctx context.Context, authority string) (net.Conn, 
 	}
 	req.Host = authority
 	req.Header.Set("Proxy-Authorization", c.authorization())
-	req.Header.Set("User-Agent", runtime.GOOS+" Lanboat "+authority)
+	req.Header.Set("User-Agent", runtime.GOOS+" ProxySail "+authority)
 	response, err := c.http.RoundTrip(req)
 	if err == nil && (response.ProtoMajor != 2 || response.StatusCode != 200) {
 		err = fmt.Errorf("TrustTunnel CONNECT: HTTP %d", response.StatusCode)
@@ -268,7 +268,7 @@ func (r *Runtime) serveTrustHTTP(in Inbound, w http.ResponseWriter, req *http.Re
 	defer req.Body.Close()
 	respond := func(status int) error {
 		if status == 407 {
-			w.Header().Set("Proxy-Authenticate", `Basic realm="Lanboat"`)
+			w.Header().Set("Proxy-Authenticate", `Basic realm="ProxySail"`)
 		}
 		w.WriteHeader(status)
 		return controller.Flush()

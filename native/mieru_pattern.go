@@ -109,7 +109,7 @@ func parseMieruPattern(encoded string, mode byte) (*mieruPattern, error) {
 		return nil, e
 	}
 	// Implicit shaping is stable, without imitating upstream host fingerprints.
-	profile := binary.BigEndian.AppendUint64([]byte("Lanboat Mieru pattern"), seed)
+	profile := binary.BigEndian.AppendUint64([]byte("ProxySail Mieru pattern"), seed)
 	if unlock {
 		profile = append(profile, 1)
 	}

@@ -313,7 +313,7 @@ func TestModernSRS15FixturesAndAdGuard(t *testing.T) {
 	}
 }
 func TestModernSRSCompilerOfficial15(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
 		reference = "../.cache/sing-box-1.15.0-alpha.13/sing-box"
 	}

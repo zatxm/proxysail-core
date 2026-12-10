@@ -145,7 +145,7 @@ def measure(work, version, kind):
 def main():
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix='lanboat-carrier-measure-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-carrier-measure-') as directory:
         work = Path(directory)
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
                         '-nodes', '-keyout', 'key.pem', '-out', 'cert.pem', '-subj', '/CN=localhost', '-days', '1'],

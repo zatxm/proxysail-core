@@ -22,7 +22,7 @@
   "dns": {
     "servers": [
       {"type": "local", "tag": "system", "neighbor_domain": [".", ".lan"]},
-      {"type": "hosts", "tag": "device-dns", "predefined": {"lanboat.test": ["192.0.2.8"]}}
+      {"type": "hosts", "tag": "device-dns", "predefined": {"proxysail.test": ["192.0.2.8"]}}
     ],
     "rules": [
       {"source_hostname": ["nas"], "server": "device-dns"}

@@ -23,13 +23,13 @@ func TestTailscalePeerRelayReference(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("isolated UDP firewall test needs Linux")
 	}
-	if os.Getenv("LANBOAT_TS_RELAY_NS") != "1" {
+	if os.Getenv("PROXYSAIL_TS_RELAY_NS") != "1" {
 		bin, e := os.Executable()
 		if e != nil {
 			t.Fatal(e)
 		}
 		cmd := exec.Command("unshare", "-Urn", bin, "-test.run=^TestTailscalePeerRelayReference$", "-test.v", "-test.timeout=50s")
-		cmd.Env = append(os.Environ(), "LANBOAT_TS_RELAY_NS=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_TS_RELAY_NS=1")
 		b, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("isolated relay: %v\n%s", e, b)
@@ -47,8 +47,8 @@ func TestTailscalePeerRelayReference(t *testing.T) {
 			t.Fatal(e, string(b))
 		}
 	}
-	t.Setenv("LANBOAT_TS_RELAY", "1")
-	t.Setenv("LANBOAT_TS_OFFICIAL_RELAY", "1")
+	t.Setenv("PROXYSAIL_TS_RELAY", "1")
+	t.Setenv("PROXYSAIL_TS_OFFICIAL_RELAY", "1")
 	url, decoder, input := startTSReference(t, false)
 	nft := func(script string) {
 		t.Helper()

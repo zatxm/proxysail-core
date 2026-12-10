@@ -76,7 +76,7 @@ def scenario(binary, mode, connections):
     origin = Server(('127.0.0.1', 0), Echo)
     threading.Thread(target=origin.serve_forever, daemon=True).start()
     processes, streams = [], []
-    with tempfile.TemporaryDirectory(prefix='lanboat-performance-') as folder:
+    with tempfile.TemporaryDirectory(prefix='proxysail-performance-') as folder:
         work = Path(folder)
         port, front = unused_port(), unused_port()
         while front == port:
@@ -139,7 +139,7 @@ def scenario(binary, mode, connections):
                     latencies.extend(values)
             small_elapsed = time.perf_counter()-start
             small_after = resources(pids)
-            payload = b'lanboat-bulk\n'*8192
+            payload = b'proxysail-bulk\n'*8192
             def bulk(s):
                 for _ in range(16):
                     s.sendall(payload)

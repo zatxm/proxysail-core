@@ -35,7 +35,7 @@ func dtls13Pair(t *testing.T, suite uint16) (*ocDTLS, *ocDTLS) {
 	t.Cleanup(func() { client.Close(); server.Close() })
 	psk := bytes.Repeat([]byte{9}, 32)
 	makePeer := func(c net.Conn, isClient bool) *ocDTLS {
-		return &ocDTLS{conn: c, client: isClient, psk: bytes.Clone(psk), suites: []uint16{suite}, v13: &dtls13{identity: []byte("lanboat-test")}}
+		return &ocDTLS{conn: c, client: isClient, psk: bytes.Clone(psk), suites: []uint16{suite}, v13: &dtls13{identity: []byte("proxysail-test")}}
 	}
 	return makePeer(client, true), makePeer(server, false)
 }
@@ -92,9 +92,9 @@ func TestDTLS13Handshake(t *testing.T) {
 }
 
 func TestDTLS13WolfSSL(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_DTLS13")
+	ref := os.Getenv("PROXYSAIL_TEST_DTLS13")
 	if ref == "" {
-		t.Skip("set LANBOAT_TEST_DTLS13 to the external wolfSSL5.8.2 reference")
+		t.Skip("set PROXYSAIL_TEST_DTLS13 to the external wolfSSL5.8.2 reference")
 	}
 	for _, v := range []struct {
 		id   uint16
@@ -115,7 +115,7 @@ func TestDTLS13WolfSSL(t *testing.T) {
 				}
 				processCtx, processCancel := context.WithTimeout(context.Background(), 15*time.Second)
 				defer processCancel()
-				cmd := exec.CommandContext(processCtx, ref, referenceRole, fmt.Sprint(port), "lanboat-test", hex.EncodeToString(psk), v.name, "psk-dhe-ku")
+				cmd := exec.CommandContext(processCtx, ref, referenceRole, fmt.Sprint(port), "proxysail-test", hex.EncodeToString(psk), v.name, "psk-dhe-ku")
 				var logs bytes.Buffer
 				stdout, pipeErr := cmd.StdoutPipe()
 				if pipeErr != nil {
@@ -153,7 +153,7 @@ func TestDTLS13WolfSSL(t *testing.T) {
 				}
 				defer raw.Close()
 				defer socket.Close()
-				d := &ocDTLS{conn: raw, client: role == "client", psk: psk, suites: []uint16{v.id}, v13: &dtls13{identity: []byte("lanboat-test")}}
+				d := &ocDTLS{conn: raw, client: role == "client", psk: psk, suites: []uint16{v.id}, v13: &dtls13{identity: []byte("proxysail-test")}}
 				if role == "server" {
 					peer := raw.(*ocDTLSPeer)
 					go func() {
@@ -364,7 +364,7 @@ func TestDTLS13RejectInvalidHelloParameters(t *testing.T) {
 	owner := &ocDTLS{client: true, psk: bytes.Repeat([]byte{7}, 32), suites: []uint16{0x1301}}
 	d := new(dtls13)
 	d.init(owner)
-	d.identity = []byte("lanboat")
+	d.identity = []byte("proxysail")
 	hello, err := d.clientHello(nil)
 	if err != nil {
 		t.Fatal(err)

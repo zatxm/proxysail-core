@@ -48,6 +48,6 @@ subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-I', str(source),
     library_sha256=hashlib.sha256(library.read_bytes()).hexdigest(),
     harness_sha256=hashlib.sha256((ROOT / 'tests/dtls13-reference.c').read_bytes()).hexdigest(),
     binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-    scope='External test-only process; no wolfSSL code or dependency is linked into Lanboat.'
+    scope='External test-only process; no wolfSSL code or dependency is linked into ProxySail.'
 ), indent=2) + '\n')
 print(binary)

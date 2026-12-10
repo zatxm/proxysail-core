@@ -15,7 +15,7 @@
       ],
       "transport": {
         "type": "ws",
-        "path": "/lanboat",
+        "path": "/proxysail",
         "max_early_data": 2048,
         "early_data_header_name": "Sec-WebSocket-Protocol"
       }

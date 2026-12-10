@@ -63,9 +63,9 @@ func TestTailscaleTailnetLockSyncAncestors(t *testing.T) {
 
 func tsLockFixture(t *testing.T) (tsLockVectors, *tailscaleClient, *json.Encoder, *json.Decoder) {
 	t.Helper()
-	reference := os.Getenv("LANBOAT_TEST_TAILSCALE")
+	reference := os.Getenv("PROXYSAIL_TEST_TAILSCALE")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_TAILSCALE required for Tailnet Lock interoperability")
+		t.Fatal("PROXYSAIL_TEST_TAILSCALE required for Tailnet Lock interoperability")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	t.Cleanup(cancel)
@@ -73,7 +73,7 @@ func tsLockFixture(t *testing.T) (tsLockVectors, *tailscaleClient, *json.Encoder
 	c.machine, _ = ecdh.X25519().GenerateKey(rand.Reader)
 	c.nodeKey, _ = ecdh.X25519().GenerateKey(rand.Reader)
 	cmd := exec.CommandContext(ctx, reference)
-	cmd.Env = append(os.Environ(), "LANBOAT_TS_LOCK_ORACLE=1")
+	cmd.Env = append(os.Environ(), "PROXYSAIL_TS_LOCK_ORACLE=1")
 	cmd.Stderr = os.Stderr
 	in, e := cmd.StdinPipe()
 	if e != nil {
@@ -142,7 +142,7 @@ func TestTailscaleTailnetLockReference(t *testing.T) {
 	}
 	var result struct{ Valid bool }
 	if e = dec.Decode(&result); e != nil || !result.Valid {
-		t.Fatal("official authority rejected Lanboat rotation", e)
+		t.Fatal("official authority rejected ProxySail rotation", e)
 	}
 	c.tka = a
 	c.nodes = map[int64]tsNode{1: {Key: "nodekey:" + hex.EncodeToString(v.Node[2:]), KeySignature: v.Direct}, 2: {Key: "nodekey:" + hex.EncodeToString(v.Rotated[2:]), KeySignature: v.Rotation}}

@@ -92,11 +92,11 @@ func TestTLSRecordHandoff(t *testing.T) {
 			if len(cs.VerifiedChains) == 0 || len(ss.VerifiedChains) == 0 || cs.NegotiatedProtocol != "h2" || ss.NegotiatedProtocol != "h2" {
 				t.Fatal("lost mTLS or ALPN state")
 			}
-			cx, e := cs.ExportKeyingMaterial("EXPORTER-Lanboat-handoff", []byte("context"), 32)
+			cx, e := cs.ExportKeyingMaterial("EXPORTER-ProxySail-handoff", []byte("context"), 32)
 			if e != nil {
 				t.Fatal(e)
 			}
-			sx, e := ss.ExportKeyingMaterial("EXPORTER-Lanboat-handoff", []byte("context"), 32)
+			sx, e := ss.ExportKeyingMaterial("EXPORTER-ProxySail-handoff", []byte("context"), 32)
 			if e != nil || !bytes.Equal(cx, sx) {
 				t.Fatal("exporter mismatch", e)
 			}

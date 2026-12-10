@@ -309,10 +309,10 @@ func openTUN(r *Runtime, in Inbound) (*tunTunnel, error) {
 	}
 	name := in.InterfaceName
 	if name == "" {
-		name = "Lanboat"
+		name = "ProxySail"
 	}
 	wname, _ := syscall.UTF16PtrFromString(name)
-	kind, _ := syscall.UTF16PtrFromString("Lanboat")
+	kind, _ := syscall.UTF16PtrFromString("ProxySail")
 	create, e := find("WintunCreateAdapter")
 	if e != nil {
 		return nil, e

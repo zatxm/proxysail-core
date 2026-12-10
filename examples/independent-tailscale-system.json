@@ -6,7 +6,7 @@
       "tag": "tailnet",
       "auth_key": "replace-with-your-auth-key",
       "state_directory": "tailscale-state",
-      "hostname": "lanboat-system",
+      "hostname": "proxysail-system",
       "accept_routes": true,
       "system_interface": true,
       "system_interface_mtu": 1280,

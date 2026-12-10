@@ -55,9 +55,9 @@ func TestBrookRoundTrip(t *testing.T) {
 
 func startBrookReference(t *testing.T, args ...string) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_BROOK")
+	binary := os.Getenv("PROXYSAIL_TEST_BROOK")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_BROOK is required for official Brook interoperability")
+		t.Skip("PROXYSAIL_TEST_BROOK is required for official Brook interoperability")
 	}
 	log, err := os.Create(filepath.Join(t.TempDir(), "brook.log"))
 	if err != nil {

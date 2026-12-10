@@ -200,11 +200,11 @@ func TestMasqueNATCarrierWire(t *testing.T) {
 }
 
 func TestMasqueNATCarrierReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required for UDP carrier interoperability")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required for UDP carrier interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, kind := range []string{"socks", "shadowsocks", "ss2022", "trojan", "hysteria", "hysteria2", "tuic"} {
 		t.Run(kind, func(t *testing.T) {
 			in := natCarrierInbound(t, kind)

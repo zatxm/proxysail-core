@@ -47,7 +47,7 @@ def query(port, name, typ):
 
 def main():
     native = ROOT/'build/proxysail-core'
-    official = Path(os.environ.get('LANBOAT_TEST_SINGBOX15', ROOT/'.cache/sing-box-1.15.0-alpha.13/sing-box'))
+    official = Path(os.environ.get('PROXYSAIL_TEST_SINGBOX15', ROOT/'.cache/sing-box-1.15.0-alpha.13/sing-box'))
     generated = subprocess.check_output([str(native), 'generate', 'ech-keypair', 'public.test']).decode()
     config = base64.b64decode(generated.split('-----BEGIN ECH CONFIGS-----', 1)[1].split('-----END ECH CONFIGS-----', 1)[0])
     encoded = base64.b64encode(config).decode()
@@ -62,7 +62,7 @@ def main():
         ('escape-list.test', 65, r'1 . alpn="h2\\,test,h3"'),
     ]
     results = []
-    with tempfile.TemporaryDirectory(prefix='lanboat-ech-wire-') as temp:
+    with tempfile.TemporaryDirectory(prefix='proxysail-ech-wire-') as temp:
         work = Path(temp)
         for engine, binary in [('native', native), ('official', official)]:
             with socket.socket() as sock:

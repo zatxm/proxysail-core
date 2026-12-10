@@ -71,7 +71,7 @@ func newAppleHTTPTransport(r *Runtime, o HTTPClientOptions, s RuleSet) (httpClie
 	}
 	var secret [32]byte
 	rand.Read(secret[:])
-	t := &appleHTTPTransport{runtime: r, options: o, source: s, listener: listener, user: "lanboat", password: hex.EncodeToString(secret[:])}
+	t := &appleHTTPTransport{runtime: r, options: o, source: s, listener: listener, user: "proxysail", password: hex.EncodeToString(secret[:])}
 	t.authorization = "Basic " + base64.StdEncoding.EncodeToString([]byte(t.user+":"+t.password))
 	dial := func(ctx context.Context, network, address string) (net.Conn, error) {
 		tag := o.Detour
@@ -89,7 +89,7 @@ func newAppleHTTPTransport(r *Runtime, o HTTPClientOptions, s RuleSet) (httpClie
 	t.plain = &http.Transport{Proxy: nil, DialContext: dial, MaxIdleConnsPerHost: 4}
 	t.proxy = &http.Server{ReadHeaderTimeout: handshakeTimeout, MaxHeaderBytes: 65536, Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(req.Header.Get("Proxy-Authorization")), []byte(t.authorization)) != 1 {
-			w.Header().Set("Proxy-Authenticate", `Basic realm="Lanboat Apple transport"`)
+			w.Header().Set("Proxy-Authenticate", `Basic realm="ProxySail Apple transport"`)
 			w.WriteHeader(http.StatusProxyAuthRequired)
 			return
 		}
@@ -163,7 +163,7 @@ func (t *appleHTTPTransport) CloseIdleConnections() {
 	}
 	t.mu.Unlock()
 	if session != nil {
-		C.lanboat_apple_finish(session)
+		C.proxysail_apple_finish(session)
 	}
 	t.plain.CloseIdleConnections()
 }
@@ -226,12 +226,12 @@ func (t *appleHTTPTransport) RoundTrip(req *http.Request) (*http.Response, error
 		if value := versions[t.options.TLS.MaxVersion]; value != 0 {
 			maximum = C.int(value)
 		}
-		t.session = C.lanboat_apple_session(C.int(t.listener.Addr().(*net.TCPAddr).Port), user, password, minimum, maximum)
+		t.session = C.proxysail_apple_session(C.int(t.listener.Addr().(*net.TCPAddr).Port), user, password, minimum, maximum)
 		C.free(unsafe.Pointer(user))
 		C.free(unsafe.Pointer(password))
 	}
 	session := t.session
-	C.lanboat_apple_retain(session)
+	C.proxysail_apple_retain(session)
 	t.mu.Unlock()
 	reader, writer := io.Pipe()
 	exchange := &appleHTTPExchange{session: session, request: req, options: t.options.TLS, reader: reader, writer: writer, headers: make(chan *http.Response, 1), done: make(chan struct{})}
@@ -244,7 +244,7 @@ func (t *appleHTTPTransport) RoundTrip(req *http.Request) (*http.Response, error
 	if len(body) > 0 {
 		data = unsafe.Pointer(&body[0])
 	}
-	C.lanboat_apple_start(session, C.uintptr_t(exchange.handle), url, method, h, data, C.size_t(len(body)))
+	C.proxysail_apple_start(session, C.uintptr_t(exchange.handle), url, method, h, data, C.size_t(len(body)))
 	C.free(unsafe.Pointer(url))
 	C.free(unsafe.Pointer(method))
 	C.free(unsafe.Pointer(h))
@@ -269,12 +269,12 @@ func (e *appleHTTPExchange) cancel() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.complete {
-		C.lanboat_apple_cancel(e.session, C.uintptr_t(e.handle))
+		C.proxysail_apple_cancel(e.session, C.uintptr_t(e.handle))
 	}
 }
 
-//export lanboatAppleHeaders
-func lanboatAppleHeaders(handle C.uintptr_t, status C.int, data *C.char, size C.size_t) {
+//export proxysailAppleHeaders
+func proxysailAppleHeaders(handle C.uintptr_t, status C.int, data *C.char, size C.size_t) {
 	e := cgo.Handle(handle).Value().(*appleHTTPExchange)
 	var fields map[string]any
 	if size > 65536 || json.Unmarshal(C.GoBytes(unsafe.Pointer(data), C.int(size)), &fields) != nil {
@@ -297,8 +297,8 @@ func lanboatAppleHeaders(handle C.uintptr_t, status C.int, data *C.char, size C.
 	}
 }
 
-//export lanboatAppleData
-func lanboatAppleData(handle C.uintptr_t, data unsafe.Pointer, size C.size_t) C.int {
+//export proxysailAppleData
+func proxysailAppleData(handle C.uintptr_t, data unsafe.Pointer, size C.size_t) C.int {
 	e := cgo.Handle(handle).Value().(*appleHTTPExchange)
 	if size > 16<<20 {
 		return 0
@@ -309,8 +309,8 @@ func lanboatAppleData(handle C.uintptr_t, data unsafe.Pointer, size C.size_t) C.
 	return 1
 }
 
-//export lanboatAppleDone
-func lanboatAppleDone(handle C.uintptr_t, code C.int) {
+//export proxysailAppleDone
+func proxysailAppleDone(handle C.uintptr_t, code C.int) {
 	e := cgo.Handle(handle).Value().(*appleHTTPExchange)
 	e.mu.Lock()
 	e.complete = true
@@ -323,12 +323,12 @@ func lanboatAppleDone(handle C.uintptr_t, code C.int) {
 	}
 	e.writer.CloseWithError(err)
 	close(e.done)
-	C.lanboat_apple_release(e.session)
+	C.proxysail_apple_release(e.session)
 	e.handle.Delete()
 }
 
-//export lanboatAppleTrust
-func lanboatAppleTrust(handle C.uintptr_t, data unsafe.Pointer, size C.size_t) C.int {
+//export proxysailAppleTrust
+func proxysailAppleTrust(handle C.uintptr_t, data unsafe.Pointer, size C.size_t) C.int {
 	e := cgo.Handle(handle).Value().(*appleHTTPExchange)
 	if size > 4<<20 {
 		return 0
@@ -369,7 +369,7 @@ func appleNetworkMetadata(ctx context.Context, m *Metadata) {
 	if ctx.Err() != nil {
 		return
 	}
-	value := C.lanboat_apple_network()
+	value := C.proxysail_apple_network()
 	if value == nil {
 		return
 	}

@@ -121,7 +121,7 @@ func lockOracle() {
 	wrappedCredential := sign(tka.NodeKeySignature{SigKind: tka.SigCredential, KeyID: a.KeyID(), WrappingPubkey: credPub}, a)
 	fixture["wrapped"] = "test-only-auth--TL" + base64.RawStdEncoding.EncodeToString(wrappedCredential.Serialize()) + "-" + base64.RawStdEncoding.EncodeToString(credPrivate)
 	json.NewEncoder(os.Stdout).Encode(fixture)
-	// Check a rotation produced by Lanboat using an official trust root.
+	// Check a rotation produced by ProxySail using an official trust root.
 	var request struct{ Node, Signature []byte }
 	must(json.NewDecoder(os.Stdin).Decode(&request))
 	var received key.NodePublic

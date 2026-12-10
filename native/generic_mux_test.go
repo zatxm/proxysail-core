@@ -214,7 +214,7 @@ func TestGenericMuxPacketAddr(t *testing.T) {
 	}
 }
 func TestGenericMuxBrutalUnavailable(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_BRUTAL_KERNEL") == "1" {
+	if os.Getenv("PROXYSAIL_TEST_BRUTAL_KERNEL") == "1" {
 		t.Skip("positive kernel test used in guest")
 	}
 	a, b := net.Pipe()
@@ -270,11 +270,11 @@ func FuzzYAMUXFrames(f *testing.F) {
 }
 
 func TestGenericMuxReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required for external multiplex interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required for external multiplex interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", binary)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", binary)
 	for _, kind := range []string{"shadowsocks", "vmess", "vless", "trojan"} {
 		for _, protocol := range []string{"h2mux", "smux", "yamux"} {
 			for _, padding := range []bool{false, true} {

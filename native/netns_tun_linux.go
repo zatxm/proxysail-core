@@ -164,7 +164,7 @@ func (s *namespaceTUNs) request(r *Runtime, q namespaceRequest) (*namespaceTUNIn
 			return nil, nil, err
 		}
 		if in.AutoRedirect {
-			table := fmt.Sprintf("lanboat_%d_%x", os.Getpid(), t.mark)
+			table := fmt.Sprintf("proxysail_%d_%x", os.Getpid(), t.mark)
 			if _, err := tunCommand("/usr/sbin/nft", "delete table inet "+table+"\n"+t.redirectRulesFor(in, table), "-f", "-"); err != nil {
 				return nil, nil, err
 			}

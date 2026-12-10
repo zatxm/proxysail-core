@@ -20,13 +20,13 @@ import (
 // authorized certificate domain before publishing a real Pebble DNS01 proof.
 func certificateOracle() {
 	var domains []string
-	must(json.Unmarshal([]byte(os.Getenv("LANBOAT_TS_CERTIFICATE_DOMAINS")), &domains))
+	must(json.Unmarshal([]byte(os.Getenv("PROXYSAIL_TS_CERTIFICATE_DOMAINS")), &domains))
 	control := &testcontrol.Server{
 		RequireAuthKey: "test-only-auth", AllNodesSameUser: true,
 		MagicDNSDomain: "test.ts.net", DNSConfig: &tailcfg.DNSConfig{CertDomains: domains},
 		Logf: func(string, ...any) {},
 	}
-	callback := os.Getenv("LANBOAT_TS_CERTIFICATE_CALLBACK")
+	callback := os.Getenv("PROXYSAIL_TS_CERTIFICATE_CALLBACK")
 	client := &http.Client{Timeout: 5 * time.Second}
 	control.OnSetDNS = func(req *tailcfg.SetDNSRequest) error {
 		data, err := json.Marshal(req)

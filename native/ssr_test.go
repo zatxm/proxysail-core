@@ -34,18 +34,18 @@ func TestSSRIndependentMatrix(t *testing.T) {
 
 func startSSRReference(t *testing.T, config map[string]any, local bool) {
 	t.Helper()
-	reference := os.Getenv("LANBOAT_TEST_SSR")
+	reference := os.Getenv("PROXYSAIL_TEST_SSR")
 	ota := config["protocol"] == "verify_sha1"
 	if ota {
-		reference = os.Getenv("LANBOAT_TEST_SS_OTA")
+		reference = os.Getenv("PROXYSAIL_TEST_SS_OTA")
 		config["one_time_auth"] = true
 		delete(config, "protocol")
 	}
 	if reference == "" {
 		if ota {
-			t.Fatal("LANBOAT_TEST_SS_OTA required for official Shadowsocks2.9.1 OTA interoperability")
+			t.Fatal("PROXYSAIL_TEST_SS_OTA required for official Shadowsocks2.9.1 OTA interoperability")
 		}
-		t.Skip("LANBOAT_TEST_SSR required for Python SSR interoperability")
+		t.Skip("PROXYSAIL_TEST_SSR required for Python SSR interoperability")
 	}
 	path := filepath.Join(t.TempDir(), "config.json")
 	data, err := json.Marshal(config)

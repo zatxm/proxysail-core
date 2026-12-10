@@ -17,9 +17,9 @@ import (
 )
 
 func TestSRSReferenceCompilation(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_REFERENCE")
+	reference := os.Getenv("PROXYSAIL_TEST_REFERENCE")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_REFERENCE required")
+		t.Skip("PROXYSAIL_TEST_REFERENCE required")
 	}
 	source := `{"version":2,"rules":[{"domain":["exact.org"],"domain_suffix":["example.org",".sub-only.org"],"domain_keyword":["needle"],"domain_regex":["^regex[0-9]+\\.org$"]},{"ip_cidr":["192.0.2.0/24","2001:db8::/32"]},{"type":"logical","mode":"and","rules":[{"network":["tcp"]},{"port_range":["8000:8100"]}]}]}`
 	path := filepath.Join(t.TempDir(), "input.json")

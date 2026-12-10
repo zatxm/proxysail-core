@@ -6,11 +6,11 @@ import (
 )
 
 func TestBBRProfileReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 is required for bbr_profile interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 is required for bbr_profile interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", reference)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", reference)
 	for _, profile := range []string{"conservative", "standard", "aggressive"} {
 		for _, direction := range []string{"client", "server"} {
 			t.Run(profile+"/"+direction, func(t *testing.T) {

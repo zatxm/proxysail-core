@@ -9,7 +9,7 @@ import (
 )
 
 func TestTailscaleTailnetLockNoiseReference(t *testing.T) {
-	t.Setenv("LANBOAT_TS_LOCK_NOISE", "1")
+	t.Setenv("PROXYSAIL_TS_LOCK_NOISE", "1")
 	control, _, _ := startTSReference(t, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()

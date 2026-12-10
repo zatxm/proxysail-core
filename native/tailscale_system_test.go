@@ -18,13 +18,13 @@ func TestTailscaleSystemInterfaceReference(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("live system-interface test uses a Linux user/network namespace")
 	}
-	if os.Getenv("LANBOAT_TS_SYSTEM_NS") != "1" {
+	if os.Getenv("PROXYSAIL_TS_SYSTEM_NS") != "1" {
 		testbin, e := os.Executable()
 		if e != nil {
 			t.Fatal(e)
 		}
 		cmd := exec.Command("unshare", "-Urn", testbin, "-test.run=^TestTailscaleSystemInterfaceReference$", "-test.v", "-test.timeout=45s")
-		cmd.Env = append(os.Environ(), "LANBOAT_TS_SYSTEM_NS=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_TS_SYSTEM_NS=1")
 		b, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("isolated namespace: %v\n%s", e, b)

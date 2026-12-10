@@ -236,7 +236,7 @@ func (t *tunTunnel) configureDNS() error {
 }
 
 func (t *tunTunnel) configureDarwinDNS(ctx context.Context, command *exec.Cmd) error {
-	key := fmt.Sprintf("State:/Network/Service/lanboat-%d-%s", os.Getpid(), t.name)
+	key := fmt.Sprintf("State:/Network/Service/proxysail-%d-%s", os.Getpid(), t.name)
 	var input strings.Builder
 	for _, a := range []netip.Addr{t.local4, t.local6} {
 		if !a.IsValid() {

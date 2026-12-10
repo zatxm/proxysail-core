@@ -1,4 +1,4 @@
-module lanboat-test/tailscale-reference
+module proxysail-test/tailscale-reference
 
 go 1.27.3
 

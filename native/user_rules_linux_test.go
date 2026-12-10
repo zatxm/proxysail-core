@@ -124,9 +124,9 @@ func TestProcessUserDNSRouting(t *testing.T) {
 	}
 }
 func TestProcessUserNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_USER_NAMESPACE") != "1" {
+	if os.Getenv("PROXYSAIL_USER_NAMESPACE") != "1" {
 		cmd := exec.Command("unshare", "--user", "--map-auto", "--map-root-user", "--setgroups", "allow", "--net", os.Args[0], "-test.run=^TestProcessUserNamespace$", "-test.v", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "LANBOAT_USER_NAMESPACE=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_USER_NAMESPACE=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated UID test: %v\n%s", err, out)
@@ -140,7 +140,7 @@ func TestProcessUserNamespace(t *testing.T) {
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "separate-users") }))
 	defer origin.Close()
 	r := newTestRuntime(t, Config{Inbounds: []Inbound{{Type: "mixed", Tag: "local", Listen: "127.0.0.1"}}, Outbounds: []Outbound{{Type: "direct", Tag: "direct"}, {Type: "block", Tag: "deny"}}, Route: Route{Final: "deny", Rules: []Rule{{UserID: []uint32{1001}, Outbound: "direct"}}}})
-	dir, err := os.MkdirTemp("", "lanboat-user-fixture-")
+	dir, err := os.MkdirTemp("", "proxysail-user-fixture-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestProcessUserNamespace(t *testing.T) {
 	}
 	for _, uid := range []uint32{0, 1001} {
 		cmd := exec.Command(binary, "-test.run=^TestProcessUserHelper$", "-test.v")
-		cmd.Env = append(os.Environ(), "LANBOAT_USER_HELPER_PROXY=http://"+r.Address("local"), "LANBOAT_USER_HELPER_ORIGIN="+origin.URL, "LANBOAT_USER_HELPER_ALLOWED="+strconv.FormatBool(uid == 1001))
+		cmd.Env = append(os.Environ(), "PROXYSAIL_USER_HELPER_PROXY=http://"+r.Address("local"), "PROXYSAIL_USER_HELPER_ORIGIN="+origin.URL, "PROXYSAIL_USER_HELPER_ALLOWED="+strconv.FormatBool(uid == 1001))
 		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid, Gid: uid}}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -175,7 +175,7 @@ func TestProcessUserNamespace(t *testing.T) {
 	}
 }
 func TestProcessUserHelper(t *testing.T) {
-	address := os.Getenv("LANBOAT_USER_HELPER_PROXY")
+	address := os.Getenv("PROXYSAIL_USER_HELPER_PROXY")
 	if address == "" {
 		return
 	}
@@ -185,12 +185,12 @@ func TestProcessUserHelper(t *testing.T) {
 	}
 	transport := &http.Transport{Proxy: http.ProxyURL(proxy)}
 	defer transport.CloseIdleConnections()
-	resp, err := (&http.Client{Transport: transport, Timeout: 3 * time.Second}).Get(os.Getenv("LANBOAT_USER_HELPER_ORIGIN"))
+	resp, err := (&http.Client{Transport: transport, Timeout: 3 * time.Second}).Get(os.Getenv("PROXYSAIL_USER_HELPER_ORIGIN"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	allowed := os.Getenv("LANBOAT_USER_HELPER_ALLOWED") == "true"
+	allowed := os.Getenv("PROXYSAIL_USER_HELPER_ALLOWED") == "true"
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatal(err)

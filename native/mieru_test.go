@@ -101,9 +101,9 @@ func TestMieruReference(t *testing.T) {
 }
 func mieruReference(t *testing.T, args ...string) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_MIERU")
+	binary := os.Getenv("PROXYSAIL_TEST_MIERU")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_MIERU required")
+		t.Fatal("PROXYSAIL_TEST_MIERU required")
 	}
 	log, e := os.Create(filepath.Join(t.TempDir(), "reference.log"))
 	if e != nil {

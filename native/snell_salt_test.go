@@ -11,7 +11,7 @@ import (
 )
 
 func TestSnell5SaltDiscriminator(t *testing.T) {
-	dir := os.Getenv("LANBOAT_TEST_SNELL_DIR")
+	dir := os.Getenv("PROXYSAIL_TEST_SNELL_DIR")
 	if dir == "" {
 		t.Skip("Snell reference required")
 	}

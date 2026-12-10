@@ -105,10 +105,10 @@ func processICMPTestNamespace(t *testing.T) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parent := os.Getenv("LANBOAT_ICMP_PARENT_NS")
+	parent := os.Getenv("PROXYSAIL_ICMP_PARENT_NS")
 	if parent == "" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_ICMP_PARENT_NS="+current)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_ICMP_PARENT_NS="+current)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated ICMP process test: %v\n%s", err, output)

@@ -23,13 +23,13 @@ import (
 )
 
 func TestICMPTraceLinuxKernel(t *testing.T) {
-	if mode := os.Getenv("LANBOAT_ICMP_SENDER"); mode != "" {
+	if mode := os.Getenv("PROXYSAIL_ICMP_SENDER"); mode != "" {
 		icmpTraceSender(t, mode)
 		return
 	}
-	if os.Getenv("LANBOAT_TEST_ICMP_TRACE_CHILD") != "1" {
-		if os.Getenv("LANBOAT_TEST_ICMP_TRACE_VM") != "1" {
-			t.Skip("set LANBOAT_TEST_ICMP_TRACE_VM=1 for isolated real-kernel validation")
+	if os.Getenv("PROXYSAIL_TEST_ICMP_TRACE_CHILD") != "1" {
+		if os.Getenv("PROXYSAIL_TEST_ICMP_TRACE_VM") != "1" {
+			t.Skip("set PROXYSAIL_TEST_ICMP_TRACE_VM=1 for isolated real-kernel validation")
 		}
 		cmd := exec.Command("bash", filepath.Join("..", "scripts", "test-icmp-trace.sh"))
 		output, err := cmd.CombinedOutput()
@@ -158,7 +158,7 @@ func TestICMPTraceLinuxKernel(t *testing.T) {
 		pid, _ := os.Readlink("/proc/self/ns/pid")
 		mnt, _ := os.Readlink("/proc/self/ns/mnt")
 		cmd := exec.Command(os.Args[0], "-test.run=^TestICMPTraceLinuxKernel$", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "LANBOAT_ICMP_SENDER=pidns", "LANBOAT_ICMP_PARENT_PID="+pid, "LANBOAT_ICMP_PARENT_MNT="+mnt)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_ICMP_SENDER=pidns", "PROXYSAIL_ICMP_PARENT_PID="+pid, "PROXYSAIL_ICMP_PARENT_MNT="+mnt)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWPID | syscall.CLONE_NEWNS}
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatal(err, string(out))
@@ -360,7 +360,7 @@ func icmpTraceWorker(t *testing.T, file *os.File, mode string, attr *syscall.Sys
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestICMPTraceLinuxKernel$", "-test.timeout=90s")
 	ns, _ := os.Readlink("/proc/self/ns/net")
-	cmd.Env = append(os.Environ(), "LANBOAT_ICMP_SENDER="+mode, "LANBOAT_ICMP_PARENT_NET="+ns)
+	cmd.Env = append(os.Environ(), "PROXYSAIL_ICMP_SENDER="+mode, "PROXYSAIL_ICMP_PARENT_NET="+ns)
 	if file != nil {
 		cmd.ExtraFiles = []*os.File{file}
 	}
@@ -407,7 +407,7 @@ func icmpTraceSender(t *testing.T, mode string) {
 	if mode == "pidns" {
 		pid, _ := os.Readlink("/proc/self/ns/pid")
 		mnt, _ := os.Readlink("/proc/self/ns/mnt")
-		if os.Getpid() != 1 || pid == os.Getenv("LANBOAT_ICMP_PARENT_PID") || mnt == os.Getenv("LANBOAT_ICMP_PARENT_MNT") {
+		if os.Getpid() != 1 || pid == os.Getenv("PROXYSAIL_ICMP_PARENT_PID") || mnt == os.Getenv("PROXYSAIL_ICMP_PARENT_MNT") {
 			t.Fatal("PID/mount namespace isolation missing")
 		}
 		if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
@@ -438,7 +438,7 @@ func icmpTraceSender(t *testing.T, mode string) {
 	fd := 3
 	if mode == "isolated" {
 		ns, _ := os.Readlink("/proc/self/ns/net")
-		parent := os.Getenv("LANBOAT_ICMP_PARENT_NET")
+		parent := os.Getenv("PROXYSAIL_ICMP_PARENT_NET")
 		if parent == "" || ns == parent {
 			t.Fatal("network namespace isolation missing")
 		}

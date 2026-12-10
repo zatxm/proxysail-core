@@ -73,11 +73,11 @@ func TestSS2022Independent(t *testing.T) {
 }
 
 func TestSS2022OfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required for Shadowsocks2022 interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required for Shadowsocks2022 interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, method := range ss2022Methods {
 		for _, multi := range []bool{false, true} {
 			if multi && method == ss2022Methods[2] {

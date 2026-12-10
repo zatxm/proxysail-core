@@ -17,8 +17,8 @@ import (
 )
 
 func TestGenericMuxBrutalKernel(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_BRUTAL_KERNEL") != "1" {
-		if os.Getenv("LANBOAT_TEST_BRUTAL_VM") != "1" {
+	if os.Getenv("PROXYSAIL_TEST_BRUTAL_KERNEL") != "1" {
+		if os.Getenv("PROXYSAIL_TEST_BRUTAL_VM") != "1" {
 			t.Skip("requires brutal module in isolated kernel VM")
 		}
 		cmd := exec.Command("bash", filepath.Join("..", "scripts", "test-multiplex-brutal.sh"))
@@ -105,8 +105,8 @@ func TestGenericMuxBrutalKernel(t *testing.T) {
 			assertTCP(t, client)
 		})
 	}
-	if reference := os.Getenv("LANBOAT_TEST_SINGBOX15"); reference != "" {
-		t.Setenv("LANBOAT_TEST_REFERENCE", reference)
+	if reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15"); reference != "" {
+		t.Setenv("PROXYSAIL_TEST_REFERENCE", reference)
 		for _, protocol := range []string{"h2mux", "smux", "yamux"} {
 			for _, side := range []string{"client", "server"} {
 				t.Run("official/"+protocol+"/"+side, func(t *testing.T) {

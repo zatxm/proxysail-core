@@ -379,11 +379,11 @@ func TestNaiveConfiguration(t *testing.T) {
 }
 
 func TestNaiveOfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, quic := range []bool{false, true} {
 		t.Run(fmt.Sprint("client/quic=", quic), func(t *testing.T) {
 			in := Inbound{Type: "naive", Tag: "server", Listen: "127.0.0.1", ListenPort: unusedPort(t), TLS: certificate(t), Users: []User{{Username: "client", Password: "private"}}}
@@ -395,9 +395,9 @@ func TestNaiveOfficialReference(t *testing.T) {
 			assertUDPSizes(t, client, []int{1, 511, 4096, 14000})
 		})
 		t.Run(fmt.Sprint("server/quic=", quic), func(t *testing.T) {
-			ref := os.Getenv("LANBOAT_TEST_NAIVE")
+			ref := os.Getenv("PROXYSAIL_TEST_NAIVE")
 			if ref == "" {
-				t.Fatal("LANBOAT_TEST_NAIVE required")
+				t.Fatal("PROXYSAIL_TEST_NAIVE required")
 			}
 			f := newMutualTLSFixture(t)
 			in := Inbound{Type: "naive", Tag: "server", Listen: "127.0.0.1", TLS: f.server(), Users: []User{{Username: "client", Password: "private"}}}

@@ -333,7 +333,7 @@ func TestHTTP3ClientRedirects(t *testing.T) {
 			var calls atomic.Int32
 			targetURL, _ := http3TestServer(t, "127.0.0.1:0", certificate(t), http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				calls.Add(1)
-				if req.Header.Get("X-Secret") != "" || req.Host == "alias.test" || req.Header.Get("User-Agent") != "Lanboat-test" {
+				if req.Header.Get("X-Secret") != "" || req.Host == "alias.test" || req.Header.Get("User-Agent") != "ProxySail-test" {
 					t.Error("cross-origin redirect leaked custom headers", req.Header, req.Host)
 				}
 				io.WriteString(w, "redirected")
@@ -365,7 +365,7 @@ func TestHTTP3ClientRedirects(t *testing.T) {
 			req, _ := http.NewRequest("GET", sourceURL, nil)
 			req.Host = "alias.test"
 			req.Header.Set("X-Secret", "private")
-			req.Header.Set("User-Agent", "Lanboat-test")
+			req.Header.Set("User-Agent", "ProxySail-test")
 			response, err := client.Do(req)
 			if mode == "same" || mode == "cross" {
 				if err != nil {
@@ -477,9 +477,9 @@ func TestHTTP3ClientUnreadCancellation(t *testing.T) {
 }
 
 func TestHTTP3ClientReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_QUIC")
+	reference := os.Getenv("PROXYSAIL_TEST_QUIC")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_QUIC required for HTTP3 interoperability")
+		t.Fatal("PROXYSAIL_TEST_QUIC required for HTTP3 interoperability")
 	}
 	dir := t.TempDir()
 	cert := certificate(t)

@@ -13,7 +13,7 @@
         "action": "predefined",
         "answer": [
           "example.test. 1h IN CAA 0 issue \"letsencrypt.org\"",
-          "example.test. 60 IN TXT \"Lanboat DNS records\"",
+          "example.test. 60 IN TXT \"ProxySail DNS records\"",
           "example.test. 60 IN TYPE65280 \\# 4 DEADBEEF"
         ]
       },

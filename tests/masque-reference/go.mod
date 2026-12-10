@@ -1,4 +1,4 @@
-module lanboat-test/masque-reference
+module proxysail-test/masque-reference
 
 go 1.27.3
 

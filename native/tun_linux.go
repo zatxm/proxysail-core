@@ -254,7 +254,7 @@ func openTUN(r *Runtime, in Inbound) (*tunTunnel, error) {
 		return in.namespace.openTUN(r, in)
 	}
 	if in.InterfaceName == "" {
-		in.InterfaceName = "lanboat%d"
+		in.InterfaceName = "proxysail%d"
 	}
 	fd, err := syscall.Open("/dev/net/tun", syscall.O_RDWR|syscall.O_CLOEXEC|syscall.O_NONBLOCK, 0)
 	if err != nil {

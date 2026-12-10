@@ -10,7 +10,7 @@
       "auth_key": "replace-with-your-auth-key",
       "control_url": "https://controlplane.tailscale.com",
       "state_directory": "tailscale-state",
-      "hostname": "lanboat",
+      "hostname": "proxysail",
       "exit_node": "",
       "force_derp": false,
       "accept_routes": false

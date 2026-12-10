@@ -343,7 +343,7 @@ func TestTailscaleDNSNoPlainHTTPLeak(t *testing.T) {
 }
 
 func TestTailscaleDNSReference(t *testing.T) {
-	t.Setenv("LANBOAT_TS_DNS", "1")
+	t.Setenv("PROXYSAIL_TS_DNS", "1")
 	url, dec, input := startTSReference(t, false)
 	o := Outbound{Type: "tailscale", Tag: "ts", TailscaleOptions: TailscaleOptions{AuthKey: "test-only-auth", ControlURL: url, StateDirectory: t.TempDir(), Hostname: "dns-native", ForceDERP: true}}
 	r := newTestRuntime(t, Config{Outbounds: []Outbound{o}, DNS: DNSConfig{Servers: []DNSServer{{Type: "tailscale", Tag: "dns", Endpoint: "ts", AcceptSearchDomain: true, AcceptDefaultResolvers: true}}, Timeout: "5s"}})

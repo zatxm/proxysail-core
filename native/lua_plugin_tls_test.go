@@ -90,8 +90,8 @@ func TestLuaNodeTLSAfterPlugins(t *testing.T) {
 	}
 }
 func TestLuaNodeTLSAfterKCPTUN(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_KCPTUN") == "" {
-		t.Fatal("LANBOAT_TEST_KCPTUN required")
+	if os.Getenv("PROXYSAIL_TEST_KCPTUN") == "" {
+		t.Fatal("PROXYSAIL_TEST_KCPTUN required")
 	}
 	for _, version := range []int{1, 2} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
@@ -113,8 +113,8 @@ func TestLuaNodeTLSAfterKCPTUN(t *testing.T) {
 	}
 }
 func TestLuaNodeTLSAfterCloak(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_CLOAK") == "" {
-		t.Fatal("LANBOAT_TEST_CLOAK required")
+	if os.Getenv("PROXYSAIL_TEST_CLOAK") == "" {
+		t.Fatal("PROXYSAIL_TEST_CLOAK required")
 	}
 	in, server := luaTLSProxy(t)
 	address, opts := cloakReferenceServer(t, server.Address("server"), "direct")

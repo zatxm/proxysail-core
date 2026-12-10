@@ -1,4 +1,4 @@
-module lanboat-browser-reference
+module proxysail-browser-reference
 
 go 1.27.3
 

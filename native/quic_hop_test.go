@@ -288,11 +288,11 @@ func TestHysteriaHopIndependent(t *testing.T) {
 }
 
 func TestHysteriaHopReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, c := range [][2]string{{"hysteria", ""}, {"hysteria", "xplus"}, {"hysteria2", ""}, {"hysteria2", "salamander"}, {"hysteria2", "gecko"}} {
 		for _, direction := range []string{"client", "server"} {
 			t.Run(c[0]+"/"+c[1]+"/"+direction, func(t *testing.T) { testHysteriaHop(t, c[0], c[1], direction, false, false, "") })

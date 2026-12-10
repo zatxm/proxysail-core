@@ -125,7 +125,7 @@ def measure(work, version, mapping):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='lanboat-nat-measure-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-nat-measure-') as directory:
         work = Path(directory)
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
                         '-nodes', '-keyout', 'key.pem', '-out', 'cert.pem', '-subj', '/CN=localhost', '-days', '1'],

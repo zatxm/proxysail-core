@@ -64,7 +64,7 @@ func TestTUNDarwinDNSStartup(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("DNS session cleanup did not finish")
 			}
-			key := fmt.Sprintf("State:/Network/Service/lanboat-%d-%s/DNS", os.Getpid(), tunnel.name)
+			key := fmt.Sprintf("State:/Network/Service/proxysail-%d-%s/DNS", os.Getpid(), tunnel.name)
 			text, err := tunCommand("/usr/sbin/scutil", "show "+key+"\n")
 			if err != nil || strings.Contains(text, "ServerAddresses") {
 				t.Fatal("temporary DNS key survived cleanup", text, err)

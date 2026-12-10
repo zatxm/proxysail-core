@@ -143,7 +143,7 @@ func (c *ocClient) hostScan(ctx context.Context, current, origin *url.URL, scan 
 		if err != nil {
 			return result, err
 		}
-		req.Header.Set("User-Agent", "Open AnyConnect VPN Agent Lanboat/1.0")
+		req.Header.Set("User-Agent", "Open AnyConnect VPN Agent ProxySail/1.0")
 		req.Header.Set("X-Transcend-Version", "1")
 		req.Header.Set("X-Aggregate-Auth", "1")
 		if contentType != "" {

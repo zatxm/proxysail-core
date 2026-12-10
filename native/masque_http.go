@@ -261,7 +261,7 @@ func (r *Runtime) serveMasqueHTTP(in Inbound, w http.ResponseWriter, req *http.R
 	}
 	respond := func(status int) error {
 		if status == 407 {
-			w.Header().Set("Proxy-Authenticate", `Basic realm="Lanboat"`)
+			w.Header().Set("Proxy-Authenticate", `Basic realm="ProxySail"`)
 		}
 		if status != 200 {
 			// Rejection is a complete HTTP response. Do not let flow cleanup

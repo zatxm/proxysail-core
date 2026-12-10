@@ -252,11 +252,11 @@ func TestECHMutualTLSAndPins(t *testing.T) {
 }
 
 func TestECHOfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 is required for ECH interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 is required for ECH interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	data, err := exec.Command(ref, "generate", "ech-keypair", "public.test").Output()
 	if err != nil {
 		t.Fatal(err)

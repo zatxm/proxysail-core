@@ -90,7 +90,7 @@ func openTunQueue(t *tunTunnel) (*tunQueue, error) {
 		return nil, e
 	}
 	success = true
-	return &tunQueue{file: os.NewFile(uintptr(fd), "lanboat-nfqueue"), number: queue, tunnel: t}, nil
+	return &tunQueue{file: os.NewFile(uintptr(fd), "proxysail-nfqueue"), number: queue, tunnel: t}, nil
 }
 func (q *tunQueue) run() {
 	buffer := make([]byte, 128<<10)

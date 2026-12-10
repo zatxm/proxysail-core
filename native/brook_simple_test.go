@@ -53,11 +53,11 @@ func TestBrookSimpleIndependent(t *testing.T) {
 }
 
 func TestBrookSimpleReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_BROOK_SIMPLE")
+	reference := os.Getenv("PROXYSAIL_TEST_BROOK_SIMPLE")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_BROOK_SIMPLE required: pinned upstream revision with simple protocol")
+		t.Fatal("PROXYSAIL_TEST_BROOK_SIMPLE required: pinned upstream revision with simple protocol")
 	}
-	t.Setenv("LANBOAT_TEST_BROOK", reference)
+	t.Setenv("PROXYSAIL_TEST_BROOK", reference)
 	for _, variant := range []string{"ws", "wss", "quic", "quic-stream"} {
 		for _, side := range []string{"client", "server"} {
 			t.Run(variant+"/"+side, func(t *testing.T) {

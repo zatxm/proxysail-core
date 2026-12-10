@@ -45,9 +45,9 @@ type acmeFixture struct {
 
 func newACMEFixture(t *testing.T, eab bool) *acmeFixture {
 	t.Helper()
-	binaryPath := os.Getenv("LANBOAT_TEST_PEBBLE")
+	binaryPath := os.Getenv("PROXYSAIL_TEST_PEBBLE")
 	if binaryPath == "" {
-		t.Skip("LANBOAT_TEST_PEBBLE must identify the pinned external ACME reference")
+		t.Skip("PROXYSAIL_TEST_PEBBLE must identify the pinned external ACME reference")
 	}
 	f := &acmeFixture{httpPort: unusedPort(t), txt: map[string][]string{}, aliases: map[string]string{}}
 	f.tlsPort = unusedPort(t, f.httpPort)

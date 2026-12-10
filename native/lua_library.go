@@ -81,7 +81,7 @@ func luaDescribe(v any) string {
 func newLuaVM() *luaVM {
 	v := &luaVM{globals: luaScope(nil)}
 	g := v.globals.values
-	g["_VERSION"] = "Lanboat Lua backend1 (Lua5.3 core syntax)"
+	g["_VERSION"] = "ProxySail Lua backend1 (Lua5.3 core syntax)"
 	g["type"] = luaBuiltin(func(_ *luaVM, a []any) []any { return []any{luaType(luaArg(a, 0))} })
 	g["tostring"] = luaBuiltin(func(_ *luaVM, a []any) []any { return []any{luaDescribe(luaArg(a, 0))} })
 	g["tonumber"] = luaBuiltin(func(_ *luaVM, a []any) []any {

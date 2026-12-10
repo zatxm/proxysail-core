@@ -22,9 +22,9 @@ var kcpMethods = []string{"none", "aes", "aes-128", "aes-192", "aes-128-gcm", "a
 
 func kcpReference(t *testing.T, args ...string) (*exec.Cmd, *bufio.Reader) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_KCPTUN")
+	binary := os.Getenv("PROXYSAIL_TEST_KCPTUN")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_KCPTUN not set")
+		t.Skip("PROXYSAIL_TEST_KCPTUN not set")
 	}
 	cmd := exec.Command(binary, args...)
 	out, e := cmd.StdoutPipe()
@@ -39,9 +39,9 @@ func kcpReference(t *testing.T, args ...string) (*exec.Cmd, *bufio.Reader) {
 	return cmd, bufio.NewReader(out)
 }
 func TestKCPCryptoReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_KCPTUN")
+	binary := os.Getenv("PROXYSAIL_TEST_KCPTUN")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_KCPTUN not set")
+		t.Skip("PROXYSAIL_TEST_KCPTUN not set")
 	}
 	cmd := exec.Command(binary, "-mode=oracle")
 	stdin, _ := cmd.StdinPipe()
@@ -98,9 +98,9 @@ func TestKCPCryptoReference(t *testing.T) {
 	}
 }
 func TestKCPFECReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_KCPTUN")
+	binary := os.Getenv("PROXYSAIL_TEST_KCPTUN")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_KCPTUN not set")
+		t.Skip("PROXYSAIL_TEST_KCPTUN not set")
 	}
 	for _, counts := range [][2]int{{1, 1}, {3, 2}, {10, 3}, {32, 8}} {
 		t.Run(fmt.Sprint(counts), func(t *testing.T) {
@@ -423,9 +423,9 @@ func TestKCPTUNOptionsAndModes(t *testing.T) {
 	}
 }
 func TestKCPSnappyReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_KCPTUN")
+	binary := os.Getenv("PROXYSAIL_TEST_KCPTUN")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_KCPTUN not set")
+		t.Skip("PROXYSAIL_TEST_KCPTUN not set")
 	}
 	for _, size := range []int{1, 512, 65536, 180000} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {

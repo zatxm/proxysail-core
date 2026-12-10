@@ -15,9 +15,9 @@ import (
 
 func startGOST(t *testing.T, args ...string) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_GOST")
+	binary := os.Getenv("PROXYSAIL_TEST_GOST")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_GOST is required for GOST interoperability")
+		t.Skip("PROXYSAIL_TEST_GOST is required for GOST interoperability")
 	}
 	log, err := os.Create(filepath.Join(t.TempDir(), "gost.log"))
 	if err != nil {

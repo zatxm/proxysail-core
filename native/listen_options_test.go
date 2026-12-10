@@ -26,7 +26,7 @@ func TestListenOptionsValidation(t *testing.T) {
 	if _, err := Parse([]byte(`{"inbounds":[{"type":"tun","reuse_addr":true}]}`)); err == nil {
 		t.Fatal("socket options accepted on tun device")
 	}
-	in := Inbound{Type: "mixed", Tag: "bad", Listen: "127.0.0.1", ListenOptions: ListenOptions{BindInterface: "lanboat-missing-interface"}}
+	in := Inbound{Type: "mixed", Tag: "bad", Listen: "127.0.0.1", ListenOptions: ListenOptions{BindInterface: "proxysail-missing-interface"}}
 	raw, _ := json.Marshal(Config{Inbounds: []Inbound{in}})
 	r, err := New(context.Background(), raw, nil)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestListenOptionsCarrierTraffic(t *testing.T) {
 
 func TestListenOptionsInboundBindingIsolation(t *testing.T) {
 	in := Inbound{Type: "mixed", Tag: "local", Listen: "127.0.0.1"}
-	r := newTestRuntime(t, Config{Inbounds: []Inbound{in}, Route: Route{DefaultInterface: "lanboat-no-egress"}})
+	r := newTestRuntime(t, Config{Inbounds: []Inbound{in}, Route: Route{DefaultInterface: "proxysail-no-egress"}})
 	c, err := net.DialTimeout("tcp", r.Address("local"), time.Second)
 	if err != nil {
 		t.Fatal("listener inherited outbound binding", err)

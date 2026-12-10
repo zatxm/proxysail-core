@@ -139,8 +139,8 @@ func TestRealityMLDSAConfig(t *testing.T) {
 }
 
 func TestRealityMLDSAXrayReference(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_XRAY") == "" {
-		t.Fatal("LANBOAT_TEST_XRAY required")
+	if os.Getenv("PROXYSAIL_TEST_XRAY") == "" {
+		t.Fatal("PROXYSAIL_TEST_XRAY required")
 	}
 	for _, vision := range []bool{false, true} {
 		for _, side := range []string{"client", "server"} {

@@ -254,9 +254,9 @@ func TestWGObfsAuthenticatedWire(t *testing.T) {
 
 func startWGObfsReference(t *testing.T, mode, forward, password string) string {
 	t.Helper()
-	ref := os.Getenv("LANBOAT_TEST_WGOBFS")
+	ref := os.Getenv("PROXYSAIL_TEST_WGOBFS")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_WGOBFS required for rs-wgobfs interoperability")
+		t.Fatal("PROXYSAIL_TEST_WGOBFS required for rs-wgobfs interoperability")
 	}
 	port := unusedPort(t)
 	address := portAddress("127.0.0.1", port)

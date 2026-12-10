@@ -29,7 +29,7 @@ func main() {
 	if os.Args[1] == "server" || os.Args[1] == "v2-server" {
 		cert, e := tls.LoadX509KeyPair(os.Args[3], os.Args[4])
 		check(e)
-		l, e := quic.ListenAddr(os.Args[2], &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"lanboat-quic-test"}}, cfg)
+		l, e := quic.ListenAddr(os.Args[2], &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"proxysail-quic-test"}}, cfg)
 		check(e)
 		fmt.Println("READY")
 		c, e := l.Accept(ctx)
@@ -49,7 +49,7 @@ func main() {
 			go func() { io.Copy(s, s); s.Close() }()
 		}
 	} else {
-		tlsConfig := &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}
+		tlsConfig := &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}
 		if os.Args[1] == "sniff-client" || os.Args[1] == "v2-client" {
 			tlsConfig.ServerName = "fragment.test"
 			tlsConfig.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}

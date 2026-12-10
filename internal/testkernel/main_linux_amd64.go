@@ -18,7 +18,7 @@ func main() {
 	}
 	code := 1
 	defer func() {
-		fmt.Printf("LANBOAT_KERNEL_TEST_EXIT=%d\n", code)
+		fmt.Printf("PROXYSAIL_KERNEL_TEST_EXIT=%d\n", code)
 		syscall.Sync()
 		syscall.Reboot(syscall.LINUX_REBOOT_CMD_POWER_OFF)
 	}()
@@ -44,7 +44,7 @@ func main() {
 		return
 	}
 	cmdline, _ := os.ReadFile("/proc/cmdline")
-	brutal := strings.Contains(string(cmdline), "lanboat_test_brutal=1")
+	brutal := strings.Contains(string(cmdline), "proxysail_test_brutal=1")
 	modules := []string{"gf128mul", "aesni-intel", "chacha", "chacha20poly1305", "tls"}
 	if brutal {
 		modules = []string{"brutal"}
@@ -68,11 +68,11 @@ func main() {
 		test = "^TestGenericMuxBrutalKernel$"
 	}
 	cmd := exec.Command("/native.test", "-test.run", test, "-test.v", "-test.timeout=90s")
-	cmd.Env = []string{"LANBOAT_TEST_KERNEL_TLS_CHILD=1", "TMPDIR=/tmp", "HOME=/tmp", "GOMAXPROCS=2"}
+	cmd.Env = []string{"PROXYSAIL_TEST_KERNEL_TLS_CHILD=1", "TMPDIR=/tmp", "HOME=/tmp", "GOMAXPROCS=2"}
 	if brutal {
-		cmd.Env = append(cmd.Env, "LANBOAT_TEST_BRUTAL_KERNEL=1")
+		cmd.Env = append(cmd.Env, "PROXYSAIL_TEST_BRUTAL_KERNEL=1")
 		if _, err := os.Stat("/sing-box"); err == nil {
-			cmd.Env = append(cmd.Env, "LANBOAT_TEST_SINGBOX15=/sing-box")
+			cmd.Env = append(cmd.Env, "PROXYSAIL_TEST_SINGBOX15=/sing-box")
 		}
 	}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stdout

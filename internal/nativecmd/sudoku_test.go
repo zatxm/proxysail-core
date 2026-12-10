@@ -34,7 +34,7 @@ func TestSudokuForwardCommand(t *testing.T) {
 		}
 		return r
 	}
-	key := "lanboat-sudoku-cli-test-secret-32"
+	key := "proxysail-sudoku-cli-test-secret-32"
 	server := newRuntime(native.Config{Inbounds: []native.Inbound{{Type: "sudoku", Tag: "server", Listen: "127.0.0.1", Sudoku: &native.SudokuOptions{Key: key, Reverse: &native.SudokuReverse{Listen: "127.0.0.1:0"}}}}})
 	host, port, _ := net.SplitHostPort(server.Address("server"))
 	var serverPort uint16

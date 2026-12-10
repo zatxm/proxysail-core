@@ -116,9 +116,9 @@ func TestTrojanShadowsocksRejectCredentials(t *testing.T) {
 
 func trojanGoReference(t *testing.T, cfg map[string]any, port uint16) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_TROJAN_GO")
+	binary := os.Getenv("PROXYSAIL_TEST_TROJAN_GO")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_TROJAN_GO required for official Trojan-Go interoperability")
+		t.Fatal("PROXYSAIL_TEST_TROJAN_GO required for official Trojan-Go interoperability")
 	}
 	dir := t.TempDir()
 	data, err := json.Marshal(cfg)

@@ -35,7 +35,7 @@ func newMutualTLSFixture(t *testing.T) mutualTLSFixture {
 		return k
 	}
 	caKey := key()
-	root := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Lanboat test CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
+	root := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "ProxySail test CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
 	der, err := x509.CreateCertificate(rand.Reader, root, root, &caKey.PublicKey, caKey)
 	if err != nil {
 		t.Fatal(err)
@@ -145,11 +145,11 @@ func TestMutualTLSAuthenticationModes(t *testing.T) {
 }
 
 func TestMutualTLSOfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 is required for modern mTLS interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 is required for modern mTLS interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	f := newMutualTLSFixture(t)
 	for _, direction := range []string{"client", "server"} {
 		t.Run(direction, func(t *testing.T) {

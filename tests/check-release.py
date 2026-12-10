@@ -25,7 +25,7 @@ def main():
         assert name == binary.name and hashlib.sha256(binary.read_bytes()).hexdigest() == digest
     if os.name != 'nt' and not os.access(binary, os.X_OK):
         binary.chmod(binary.stat().st_mode | 0o111)
-    with tempfile.TemporaryDirectory(prefix='lanboat-release-check-') as folder:
+    with tempfile.TemporaryDirectory(prefix='proxysail-release-check-') as folder:
         work = Path(folder)
         version = subprocess.check_output([str(binary), 'version'], text=True).strip()
         assert version.startswith('proxysail-core '), version
@@ -67,7 +67,7 @@ def main():
                         time.sleep(.02)
                 else:
                     raise RuntimeError(role+' did not start listening')
-            payload = b'lanboat release verification\n'*8192
+            payload = b'proxysail release verification\n'*8192
             for port in (socks_port, local_port):
                 with core.connect(port, origin.server_address[1]) as conn:
                     conn.sendall(payload)

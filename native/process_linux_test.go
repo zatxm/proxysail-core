@@ -447,9 +447,9 @@ func checkProcessDNS(t *testing.T, network, address string) {
 }
 
 func TestProcessTUNNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_PROCESS_TUN") != "1" {
+	if os.Getenv("PROXYSAIL_PROCESS_TUN") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestProcessTUNNamespace$", "-test.v", "-test.timeout=45s")
-		cmd.Env = append(os.Environ(), "LANBOAT_PROCESS_TUN=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_PROCESS_TUN=1")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated process TUN: %v\n%s", err, output)

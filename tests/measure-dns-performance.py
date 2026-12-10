@@ -34,7 +34,7 @@ def scenario(binary, entries, queries, workers, core_cpus):
     port = core.unused_port()
     config = dict(log=dict(disabled=True), inbounds=[dict(type='dns', tag='dns', listen='127.0.0.1', listen_port=port)],
                   dns=dict(cache_capacity=max(1024, entries), servers=[dict(type='hosts', tag='hosts', predefined={name: ['192.0.2.1'] for name in names})]))
-    with tempfile.TemporaryDirectory(prefix='lanboat-dns-perf-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-dns-perf-') as directory:
         work = Path(directory)
         (work/'config.json').write_text(json.dumps(config))
         with (work/'core.log').open('w+') as log:

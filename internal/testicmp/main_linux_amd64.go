@@ -18,7 +18,7 @@ func main() {
 	}
 	code := 1
 	defer func() {
-		fmt.Printf("LANBOAT_ICMP_TEST_EXIT=%d\n", code)
+		fmt.Printf("PROXYSAIL_ICMP_TEST_EXIT=%d\n", code)
 		syscall.Sync()
 		syscall.Reboot(syscall.LINUX_REBOOT_CMD_POWER_OFF)
 	}()
@@ -63,7 +63,7 @@ func main() {
 	}
 	os.MkdirAll("/tmp", 0700)
 	cmd := exec.Command("/native.test", "-test.run", "^TestICMPTraceLinuxKernel$", "-test.v", "-test.timeout=120s")
-	cmd.Env = []string{"LANBOAT_TEST_ICMP_TRACE_CHILD=1", "TMPDIR=/tmp", "HOME=/tmp", "GOMAXPROCS=2"}
+	cmd.Env = []string{"PROXYSAIL_TEST_ICMP_TRACE_CHILD=1", "TMPDIR=/tmp", "HOME=/tmp", "GOMAXPROCS=2"}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stdout
 	if err = cmd.Run(); err != nil {
 		fmt.Println(err)

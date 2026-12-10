@@ -273,7 +273,7 @@ func TestQUICBBRLossRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			loss := &quicLossConn{Conn: raw}
-			client, err := dialQUIC(ctx, context.Background(), loss, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}, options)
+			client, err := dialQUIC(ctx, context.Background(), loss, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}, options)
 			if err != nil {
 				t.Fatal(err)
 			}

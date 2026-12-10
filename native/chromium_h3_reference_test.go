@@ -16,9 +16,9 @@ import (
 )
 
 func TestChromiumHTTP3ReferenceProfile(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_NAIVE")
+	reference := os.Getenv("PROXYSAIL_TEST_NAIVE")
 	if reference == "" {
-		t.Fatal("LANBOAT_TEST_NAIVE required")
+		t.Fatal("PROXYSAIL_TEST_NAIVE required")
 	}
 	fixture := newMutualTLSFixture(t)
 	options := fixture.server()
@@ -163,7 +163,7 @@ func TestChromiumHTTP3ReferenceProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if output := os.Getenv("LANBOAT_CAPTURE_HTTP3"); output != "" {
+	if output := os.Getenv("PROXYSAIL_CAPTURE_HTTP3"); output != "" {
 		if err = os.WriteFile(output, append(data, '\n'), 0600); err != nil {
 			t.Fatal(err)
 		}

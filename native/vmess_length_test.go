@@ -29,11 +29,11 @@ func TestVMessAuthenticatedLengthIndependent(t *testing.T) {
 }
 
 func TestVMessLengthReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required for official VMess length interoperability")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required for official VMess length interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, cipher := range []string{"aes-128-gcm", "chacha20-poly1305"} {
 		for _, auth := range []bool{false, true} {
 			for _, padding := range []bool{false, true} {

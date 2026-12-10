@@ -19,9 +19,9 @@ import (
 )
 
 func TestNeighborLinuxNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_NEIGHBOR_NAMESPACE") != "1" {
+	if os.Getenv("PROXYSAIL_NEIGHBOR_NAMESPACE") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestNeighborLinuxNamespace$", "-test.v", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "LANBOAT_NEIGHBOR_NAMESPACE=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_NEIGHBOR_NAMESPACE=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("neighbor namespace: %v\n%s", err, out)

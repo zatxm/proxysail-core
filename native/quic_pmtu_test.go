@@ -217,7 +217,7 @@ func TestQUICPMTUTransfer(t *testing.T) {
 			wire.limit.Store(1400)
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			c, err := dialQUIC(ctx, context.Background(), wire, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}, o)
+			c, err := dialQUIC(ctx, context.Background(), wire, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}, o)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -32,7 +32,7 @@ import (
 	"sync/atomic"
 )
 
-const sshVersion = "SSH-2.0-Lanboat_1.0.0"
+const sshVersion = "SSH-2.0-ProxySail_1.0.0"
 const sshMaxPacket = 256 * 1024
 
 func sshString(b []byte, v []byte) []byte {

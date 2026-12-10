@@ -3,7 +3,7 @@
     {
       "type": "tailscale",
       "tag": "tailnet",
-      "hostname": "lanboat-server",
+      "hostname": "proxysail-server",
       "state_directory": "tailscale-state",
       "on_demand": true
     }

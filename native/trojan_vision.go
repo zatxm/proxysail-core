@@ -12,7 +12,7 @@ import (
 const trojanVisionAck = "LBTV\x01"
 
 func trojanVisionID(password string) (id [16]byte) {
-	sum := sha256.Sum256([]byte("Lanboat Trojan Vision v1\x00" + password))
+	sum := sha256.Sum256([]byte("ProxySail Trojan Vision v1\x00" + password))
 	copy(id[:], sum[:16])
 	return
 }

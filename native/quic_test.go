@@ -26,7 +26,7 @@ func testQUICListener(t *testing.T, options ...quicOptions) *quicEndpoint {
 		t.Fatal(err)
 	}
 	cert := certificate(t)
-	cert.ALPN = []string{"lanboat-quic-test"}
+	cert.ALPN = []string{"proxysail-quic-test"}
 	cfg, err := cert.config(true, "")
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func testQUICDial(t *testing.T, address string, options ...quicOptions) *quicCon
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := dialQUIC(ctx, context.Background(), raw, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"lanboat-quic-test"}}, options...)
+	conn, err := dialQUIC(ctx, context.Background(), raw, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"proxysail-quic-test"}}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,9 +243,9 @@ func TestQUICReference(t *testing.T) {
 	}
 }
 func testQUICReference(t *testing.T, options quicOptions) {
-	reference := os.Getenv("LANBOAT_TEST_QUIC")
+	reference := os.Getenv("PROXYSAIL_TEST_QUIC")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_QUIC not set")
+		t.Skip("PROXYSAIL_TEST_QUIC not set")
 	}
 	t.Run("native-client", func(t *testing.T) {
 		p, e := net.ListenPacket("udp", "127.0.0.1:0")

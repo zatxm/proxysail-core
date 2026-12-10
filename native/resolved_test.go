@@ -558,9 +558,9 @@ func TestResolvedOfficialReference(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux-only")
 	}
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Skip("set LANBOAT_TEST_SINGBOX15 for external resolved comparison")
+		t.Skip("set PROXYSAIL_TEST_SINGBOX15 for external resolved comparison")
 	}
 	address, _ := resolvedPrivateBus(t)
 	host, port := resolvedTestUpstream(t, "192.0.2.54")

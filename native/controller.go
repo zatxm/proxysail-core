@@ -138,7 +138,7 @@ func newController(r *Runtime, o ControllerOptions) *controller {
 		c.setMode("rule")
 	}
 	add := func(kind string) string {
-		tag := "@lanboat-controller-" + kind
+		tag := "@proxysail-controller-" + kind
 		for r.outbounds[tag].Type != "" {
 			tag += "#"
 		}

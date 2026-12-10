@@ -47,9 +47,9 @@ func TestSnellIndependentTCPUDP(t *testing.T) {
 }
 
 func TestSnellOfficialServer(t *testing.T) {
-	dir := os.Getenv("LANBOAT_TEST_SNELL_DIR")
+	dir := os.Getenv("PROXYSAIL_TEST_SNELL_DIR")
 	if dir == "" {
-		t.Skip("LANBOAT_TEST_SNELL_DIR required for official Snell servers")
+		t.Skip("PROXYSAIL_TEST_SNELL_DIR required for official Snell servers")
 	}
 	for _, version := range []string{"1", "2", "3", "4", "5", "6"} {
 		masks := []string{"none", "http"}
@@ -200,9 +200,9 @@ func TestSnell5QUICDatagramProxy(t *testing.T) {
 				out = testOutbound(t, in, server.Address("server"))
 				out.Version = "5"
 			} else {
-				dir := os.Getenv("LANBOAT_TEST_SNELL_DIR")
+				dir := os.Getenv("PROXYSAIL_TEST_SNELL_DIR")
 				if dir == "" {
-					t.Skip("LANBOAT_TEST_SNELL_DIR is required")
+					t.Skip("PROXYSAIL_TEST_SNELL_DIR is required")
 				}
 				port := unusedPort(t)
 				path := filepath.Join(t.TempDir(), "snell.conf")
@@ -251,7 +251,7 @@ func TestSnell5QUICDatagramProxy(t *testing.T) {
 			cert.Insecure = true
 			cert.Key = nil
 			cert.Certificate = nil
-			cert.ALPN = []string{"lanboat-quic-test"}
+			cert.ALPN = []string{"proxysail-quic-test"}
 			cfg, e := cert.config(false, "example.com")
 			if e != nil {
 				t.Fatal(e)

@@ -87,9 +87,9 @@ def main():
         # The resolv.conf fixture is visible only in this child mount namespace.
         subprocess.run(['unshare', '-Urm', sys.executable, str(Path(__file__).resolve()), '--isolated'], check=True)
         return
-    binaries = dict(native=ROOT / 'build/proxysail-core', reference=Path(os.environ.get('LANBOAT_TEST_SINGBOX15', ROOT / '.cache/sing-box-1.15.0-alpha.13/sing-box')))
+    binaries = dict(native=ROOT / 'build/proxysail-core', reference=Path(os.environ.get('PROXYSAIL_TEST_SINGBOX15', ROOT / '.cache/sing-box-1.15.0-alpha.13/sing-box')))
     report = dict(binary_sha256=hashlib.sha256(binaries['native'].read_bytes()).hexdigest(), reference_sha256=hashlib.sha256(binaries['reference'].read_bytes()).hexdigest(), scope='Private mount namespace only;system resolv.conf fixture;no host DNS or network settings changed', cases=[])
-    with tempfile.TemporaryDirectory(prefix='lanboat-dns-network-') as directory, socket.socket() as echo:
+    with tempfile.TemporaryDirectory(prefix='proxysail-dns-network-') as directory, socket.socket() as echo:
         work = Path(directory)
         resolv = work / 'resolv.conf'
         resolv.write_text('nameserver 192.0.2.53\nnameserver 2001:db8::53\nsearch corp.example lab.example\n')

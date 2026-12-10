@@ -297,9 +297,9 @@ func TestDirectInboundConcurrencyAndShutdown(t *testing.T) {
 }
 
 func TestDirectInboundOfficial(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	reference := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required")
 	}
 	for _, network := range []string{"tcp", "udp", ""} {
 		t.Run(network, func(t *testing.T) {

@@ -26,7 +26,7 @@ func TestWGObfsKernelReference(t *testing.T) {
 
 func wireGuardKernelInterop(t *testing.T, masked bool) {
 	t.Helper()
-	if os.Getenv("LANBOAT_WG_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_WG_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=45s")
 		source, e := exec.LookPath("wg")
 		if e != nil {
@@ -40,7 +40,7 @@ func wireGuardKernelInterop(t *testing.T, masked bool) {
 		if e = os.WriteFile(reference, binary, 0700); e != nil {
 			t.Fatal(e)
 		}
-		cmd.Env = append(os.Environ(), "LANBOAT_WG_CHILD=1", "LANBOAT_TEST_WG="+reference)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_WG_CHILD=1", "PROXYSAIL_TEST_WG="+reference)
 		out, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("WireGuard namespace: %v\n%s", e, out)
@@ -154,7 +154,7 @@ func wireGuardKernelInterop(t *testing.T, masked bool) {
 func runWGTest(t *testing.T, name string, args ...string) {
 	t.Helper()
 	if name == "wg" {
-		name = os.Getenv("LANBOAT_TEST_WG")
+		name = os.Getenv("PROXYSAIL_TEST_WG")
 	}
 	cmd := exec.Command(name, args...)
 	if b, e := cmd.CombinedOutput(); e != nil {

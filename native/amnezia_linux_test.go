@@ -21,10 +21,10 @@ import (
 )
 
 func TestAmneziaWGReference(t *testing.T) {
-	if os.Getenv("LANBOAT_AWG_CHILD") != "1" {
-		ref := os.Getenv("LANBOAT_TEST_AMNEZIA")
+	if os.Getenv("PROXYSAIL_AWG_CHILD") != "1" {
+		ref := os.Getenv("PROXYSAIL_TEST_AMNEZIA")
 		if ref == "" {
-			t.Fatal("LANBOAT_TEST_AMNEZIA required for official AmneziaWG interoperability")
+			t.Fatal("PROXYSAIL_TEST_AMNEZIA required for official AmneziaWG interoperability")
 		}
 		data, err := os.ReadFile(ref)
 		if err != nil {
@@ -35,7 +35,7 @@ func TestAmneziaWGReference(t *testing.T) {
 			t.Fatal(err)
 		}
 		cmd := exec.Command("unshare", "-Urnm", os.Args[0], "-test.run", "^TestAmneziaWGReference$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_AWG_CHILD=1", "LANBOAT_TEST_AMNEZIA="+copyPath)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_AWG_CHILD=1", "PROXYSAIL_TEST_AMNEZIA="+copyPath)
 		data, err = cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("AmneziaWG namespace: %v\n%s", err, data)
@@ -155,7 +155,7 @@ func startAWGReference(t *testing.T, iface string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(os.Getenv("LANBOAT_TEST_AMNEZIA"), "-f", iface)
+	cmd := exec.Command(os.Getenv("PROXYSAIL_TEST_AMNEZIA"), "-f", iface)
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.Env = append(os.Environ(), "LOG_LEVEL=error")
 	if err = cmd.Start(); err != nil {

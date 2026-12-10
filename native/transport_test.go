@@ -18,7 +18,7 @@ func TestTransportTCPUDP(t *testing.T) {
 				in.Transport = Transport{Type: transport, Path: "/proxy?test=1", Host: "proxy.example"}
 				if transport == "grpc" {
 					in.Transport.Path = ""
-					in.Transport.ServiceName = "lanboat"
+					in.Transport.ServiceName = "proxysail"
 				}
 				server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
 				out := testOutbound(t, in, server.Address("server"))
@@ -48,7 +48,7 @@ func TestTransportReferenceInterop(t *testing.T) {
 					in.Transport = Transport{Type: strings.TrimSuffix(transport, "-clear"), Path: "/proxy"}
 					if in.Transport.Type == "grpc" {
 						in.Transport.Path = ""
-						in.Transport.ServiceName = "lanboat"
+						in.Transport.ServiceName = "proxysail"
 					}
 					var client *Runtime
 					if direction == "client" {

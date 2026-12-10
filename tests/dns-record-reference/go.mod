@@ -1,4 +1,4 @@
-module lanboat-dns-record-reference
+module proxysail-dns-record-reference
 
 go 1.27.3
 

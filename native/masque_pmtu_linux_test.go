@@ -14,9 +14,9 @@ import (
 )
 
 func TestMasquePMTUNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_PMTU_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_PMTU_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_PMTU_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_PMTU_CHILD=1")
 		b, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("PMTU namespace: %v\n%s", err, b)

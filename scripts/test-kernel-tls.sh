@@ -4,8 +4,8 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 work="$ROOT/.cache/kernel-tls-vm"
 stage="$work/root"
 mkdir -p "$stage" "$stage/proc" "$stage/sys" "$stage/dev" "$stage/tmp"
-release=${LANBOAT_TEST_KERNEL_RELEASE:-$(uname -r)}
-kernel=${LANBOAT_TEST_KERNEL_IMAGE:-}
+release=${PROXYSAIL_TEST_KERNEL_RELEASE:-$(uname -r)}
+kernel=${PROXYSAIL_TEST_KERNEL_IMAGE:-}
 if [[ -z "$kernel" ]]; then
   kernel="$work/vmlinuz-$release"
   if [[ ! -r "$kernel" && -r "/boot/vmlinuz-$release" ]]; then
@@ -13,7 +13,7 @@ if [[ -z "$kernel" ]]; then
   fi
 fi
 if [[ ! -r "$kernel" ]]; then
-  printf 'Set LANBOAT_TEST_KERNEL_IMAGE to a readable Linux kernel matching /lib/modules/%s\n' "$release" >&2
+  printf 'Set PROXYSAIL_TEST_KERNEL_IMAGE to a readable Linux kernel matching /lib/modules/%s\n' "$release" >&2
   exit 1
 fi
 command -v qemu-system-x86_64 >/dev/null
@@ -31,4 +31,4 @@ CGO_ENABLED=0 go test -c -o "$stage/native.test" ./native
 )
 timeout 120s qemu-system-x86_64 -nodefaults -no-reboot -nographic -serial stdio -m 384M -smp 2 -cpu max -kernel "$kernel" -initrd "$work/initramfs.gz" -append 'console=ttyS0 panic=-1 quiet' > "$work/output.log" 2>&1
 cat "$work/output.log"
-rg -q '^LANBOAT_KERNEL_TEST_EXIT=0' "$work/output.log"
+rg -q '^PROXYSAIL_KERNEL_TEST_EXIT=0' "$work/output.log"

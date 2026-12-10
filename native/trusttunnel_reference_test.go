@@ -68,7 +68,7 @@ func TestTrustTunnelOfficialReference(t *testing.T) {
 					server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
 					address := portAddress("127.0.0.1", unusedPort(t))
 					config := trustReferenceFile(t, dir, "client.toml", fmt.Sprintf("loglevel = \"debug\"\nvpn_mode = \"general\"\nkillswitch_enabled = true\npost_quantum_group_enabled = false\nexclusions = []\n[endpoint]\nhostname = \"example.com\"\naddresses = [%q]\nusername = \"client\"\npassword = \"private\"\nskip_verification = false\ncertificate = '''%s'''\nupstream_protocol = \"http%d\"\ntls_profile = \"default\"\nhas_ipv6 = true\ndns_upstreams = [\"1.1.1.1\"]\n[listener.socks]\naddress = %q\n", server.Address("server"), f.ca, version, address))
-					startTrustReference(t, "LANBOAT_TEST_TRUST_CLIENT", "-c", config)
+					startTrustReference(t, "PROXYSAIL_TEST_TRUST_CLIENT", "-c", config)
 					waitPort(t, address)
 					out := testOutbound(t, Inbound{Type: "socks"}, address)
 					out.Username, out.Password = "", ""
@@ -125,6 +125,6 @@ func startTrustEndpoint(t *testing.T, f mutualTLSFixture, in Inbound, icmp bool)
 		text += "[icmp]\ninterface_name = \"lo\"\n"
 	}
 	config := trustReferenceFile(t, dir, "vpn.toml", text)
-	startTrustReference(t, "LANBOAT_TEST_TRUST_SERVER", config, hosts, "--jobs", "2")
+	startTrustReference(t, "PROXYSAIL_TEST_TRUST_SERVER", config, hosts, "--jobs", "2")
 	waitPort(t, portAddress(in.Listen, in.ListenPort))
 }

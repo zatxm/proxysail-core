@@ -83,7 +83,7 @@ func TestQUICLossRecoveryAndReadDeadline(t *testing.T) {
 	cert.Insecure = true
 	cert.Certificate = nil
 	cert.Key = nil
-	cert.ALPN = []string{"lanboat-quic-test"}
+	cert.ALPN = []string{"proxysail-quic-test"}
 	cfg, e := cert.config(false, "example.com")
 	if e != nil {
 		t.Fatal(e)

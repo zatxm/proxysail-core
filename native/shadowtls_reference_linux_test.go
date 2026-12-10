@@ -16,9 +16,9 @@ import (
 
 func shadowRust(t *testing.T, args []string, trust TLSOptions, port uint16) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_SHADOWTLS")
+	binary := os.Getenv("PROXYSAIL_TEST_SHADOWTLS")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_SHADOWTLS required for official Rust ShadowTLS interoperability")
+		t.Skip("PROXYSAIL_TEST_SHADOWTLS required for official Rust ShadowTLS interoperability")
 	}
 	if slices.Contains(args, "client") {
 		binary = filepath.Join(filepath.Dir(binary), "shadow-tls-test-ca")
@@ -36,7 +36,7 @@ func shadowRust(t *testing.T, args []string, trust TLSOptions, port uint16) {
 		t.Fatal(e)
 	}
 	cmd := exec.Command(binary, append([]string{"--threads", "1"}, args...)...)
-	cmd.Env = append(os.Environ(), "LANBOAT_TEST_SHADOWTLS_CA_DER="+cert)
+	cmd.Env = append(os.Environ(), "PROXYSAIL_TEST_SHADOWTLS_CA_DER="+cert)
 	cmd.Stdout, cmd.Stderr = log, log
 	if e = cmd.Start(); e != nil {
 		t.Fatal(e)

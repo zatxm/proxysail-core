@@ -26,8 +26,8 @@ func ss2022RelayInbound(t *testing.T, method, address, nextPSK string, fill byte
 
 func ss2022RelayChain(t *testing.T, method string, multi bool, hops int, official string) (*Runtime, *Runtime, Inbound, string) {
 	t.Helper()
-	if official != "" && os.Getenv("LANBOAT_TEST_SINGBOX15") == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+	if official != "" && os.Getenv("PROXYSAIL_TEST_SINGBOX15") == "" {
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
 	terminal := ss2022Inbound(method, multi)
 	var server *Runtime

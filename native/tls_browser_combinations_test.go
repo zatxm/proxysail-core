@@ -142,15 +142,15 @@ func TestBrowserRealityReference(t *testing.T) {
 			in.TLS = server
 			in.Users[0].Flow = visionFlow
 			if backend == "sing-box" {
-				binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+				binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 				if binary == "" {
-					t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+					t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 				}
-				t.Setenv("LANBOAT_TEST_REFERENCE", binary)
+				t.Setenv("PROXYSAIL_TEST_REFERENCE", binary)
 				referenceRuntime(t, Config{Inbounds: []Inbound{in}, Outbounds: []Outbound{{Type: "direct", Tag: "direct"}}})
 			} else {
-				if os.Getenv("LANBOAT_TEST_XRAY") == "" {
-					t.Fatal("LANBOAT_TEST_XRAY required")
+				if os.Getenv("PROXYSAIL_TEST_XRAY") == "" {
+					t.Fatal("PROXYSAIL_TEST_XRAY required")
 				}
 				h := server.Reality.Handshake
 				cfg := map[string]any{"log": map[string]any{"loglevel": "debug"}, "inbounds": []any{map[string]any{"listen": "127.0.0.1", "port": in.ListenPort, "protocol": "vless", "settings": map[string]any{"decryption": "none", "clients": []any{map[string]any{"id": testUUID, "flow": visionFlow}}}, "streamSettings": map[string]any{"network": "tcp", "security": "reality", "realitySettings": map[string]any{"dest": portAddress(h.Server, h.ServerPort), "serverNames": []string{"localhost"}, "privateKey": server.Reality.PrivateKey, "shortIds": []string{"0123456789abcdef"}, "maxTimeDiff": 60000}}}}, "outbounds": []any{map[string]any{"protocol": "freedom"}}}
@@ -174,11 +174,11 @@ func TestBrowserRealityReference(t *testing.T) {
 }
 
 func TestBrowserECHReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", binary)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", binary)
 	fixture := newMutualTLSFixture(t)
 	config, key := testECHPair(t)
 	in := testInbound(t, "trojan")

@@ -10,13 +10,13 @@ import (
 )
 
 func TestUnusedPortWildcard(t *testing.T) {
-	if os.Getenv("LANBOAT_PORT_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_PORT_CHILD") != "1" {
 		parent, err := os.Readlink("/proc/self/ns/net")
 		if err != nil {
 			t.Fatal(err)
 		}
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestUnusedPortWildcard$", "-test.v", "-test.timeout=10s")
-		cmd.Env = append(os.Environ(), "LANBOAT_PORT_CHILD=1", "LANBOAT_PORT_PARENT_NS="+parent)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_PORT_CHILD=1", "PROXYSAIL_PORT_PARENT_NS="+parent)
 		output, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(output), "no free TCP/UDP test port") {
 			t.Fatalf("IPv6-only listener was not protected: %v\n%s", err, output)
@@ -24,7 +24,7 @@ func TestUnusedPortWildcard(t *testing.T) {
 		return
 	}
 	current, err := os.Readlink("/proc/self/ns/net")
-	parent := os.Getenv("LANBOAT_PORT_PARENT_NS")
+	parent := os.Getenv("PROXYSAIL_PORT_PARENT_NS")
 	if err != nil || parent == "" || current == parent {
 		t.Fatal("port fixture requires a private network namespace")
 	}

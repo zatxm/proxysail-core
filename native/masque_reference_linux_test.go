@@ -19,9 +19,9 @@ import (
 )
 
 func TestMasqueReference(t *testing.T) {
-	if os.Getenv("LANBOAT_MASQUE_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_MASQUE_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestMasqueReference$", "-test.v", "-test.timeout=60s")
-		cmd.Env = append(os.Environ(), "LANBOAT_MASQUE_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_MASQUE_CHILD=1")
 		out, e := cmd.CombinedOutput()
 		if e != nil {
 			t.Fatalf("MASQUE isolatednamespace: %v\n%s", e, out)
@@ -190,9 +190,9 @@ func TestMasqueReference(t *testing.T) {
 }
 func masqueReferenceProcess(t *testing.T, args ...string) (io.WriteCloser, io.Reader) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_MASQUE")
+	binary := os.Getenv("PROXYSAIL_TEST_MASQUE")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_MASQUE required")
+		t.Skip("PROXYSAIL_TEST_MASQUE required")
 	}
 	cmd := exec.Command(binary, args...)
 	writer, e := cmd.StdinPipe()

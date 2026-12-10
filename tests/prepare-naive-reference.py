@@ -30,6 +30,6 @@ binary.chmod(0o755)
 (ROOT / 'provenance.json').write_text(json.dumps(dict(
     project='klzgrad/naiveproxy', version=VERSION, url=URL,
     archive_sha256=ARCHIVE, binary_sha256=BINARY,
-    scope='Official unmodified Linux x64 client, external test-only process; no Chromium or protocol code linked into Lanboat.'
+    scope='Official unmodified Linux x64 client, external test-only process; no Chromium or protocol code linked into ProxySail.'
 ), indent=2) + '\n')
 print(binary)

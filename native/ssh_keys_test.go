@@ -139,7 +139,7 @@ func TestSSHKeyboardOpenSSHClientInterop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	port := unusedPort(t)
 	cmd := exec.CommandContext(ctx, "ssh", "-N", "-D", portAddress("127.0.0.1", port), "-p", p, "-o", "PreferredAuthentications=keyboard-interactive", "-o", "PubkeyAuthentication=no", "-o", "ExitOnForwardFailure=yes", "-o", "UserKnownHostsFile="+known, "user@"+h)
-	cmd.Env = append(os.Environ(), "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:lanboat-test")
+	cmd.Env = append(os.Environ(), "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:proxysail-test")
 	var log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if e := cmd.Start(); e != nil {

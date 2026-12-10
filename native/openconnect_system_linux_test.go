@@ -22,13 +22,13 @@ import (
 )
 
 func TestOpenConnectSystemReferenceNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_OC_SYSTEM_PEER") == "1" {
+	if os.Getenv("PROXYSAIL_OC_SYSTEM_PEER") == "1" {
 		ocSystemReferencePeer(t)
 		return
 	}
-	if os.Getenv("LANBOAT_OC_SYSTEM_REF_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_SYSTEM_REF_CHILD") != "1" {
 		cmd := exec.Command("unshare", "--user", "--map-auto", "--map-root-user", "--setgroups", "allow", "--net", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=120s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_SYSTEM_REF_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_SYSTEM_REF_CHILD=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated ocserv system interface: %v\n%s", err, out)
@@ -40,7 +40,7 @@ func TestOpenConnectSystemReferenceNamespace(t *testing.T) {
 	masqueSystemCommand(t, "link", "add", "ocleft", "type", "veth", "peer", "name", "ocright")
 	defer masqueSystemCommand(t, "link", "del", "ocleft")
 	cmd := exec.Command("unshare", "-n", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.timeout=110s")
-	cmd.Env = append(os.Environ(), "LANBOAT_OC_SYSTEM_PEER=1")
+	cmd.Env = append(os.Environ(), "PROXYSAIL_OC_SYSTEM_PEER=1")
 	input, _ := cmd.StdinPipe()
 	output, _ := cmd.StdoutPipe()
 	log, err := os.Create(filepath.Join(t.TempDir(), "peer.log"))
@@ -129,7 +129,7 @@ func ocSystemReferencePeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path := os.Getenv("LANBOAT_TEST_OPENCONNECT"); path != "" {
+	if path := os.Getenv("PROXYSAIL_TEST_OPENCONNECT"); path != "" {
 		root = path
 	}
 	dir := t.TempDir()
@@ -205,9 +205,9 @@ func ocSystemReferencePeer(t *testing.T) {
 }
 
 func TestOpenConnectSystemNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_OC_SYSTEM_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_OC_SYSTEM_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=120s")
-		cmd.Env = append(os.Environ(), "LANBOAT_OC_SYSTEM_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_OC_SYSTEM_CHILD=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated OpenConnect system interface: %v\n%s", err, out)
@@ -330,7 +330,7 @@ func ocSystemTraffic(t *testing.T, dtls, split bool) {
 	out.OpenConnectOptions = OpenConnectOptions{System: true, Name: "lboc0", DisableDTLS: !dtls}
 	out.Username, out.Password = "client", "private"
 	var client *Runtime
-	if os.Getenv("LANBOAT_OC_ENDPOINT") == "1" {
+	if os.Getenv("PROXYSAIL_OC_ENDPOINT") == "1" {
 		client = ocEndpointRuntime(t, ocEndpointOptions{Tag: out.Tag, Server: "https://" + server.Address("server"), Username: out.Username, Password: out.Password, NoUDP: !dtls, OpenConnectOptions: out.OpenConnectOptions, TLS: ocEndpointTLS{TLSOptions: out.TLS}}, Config{})
 	} else {
 		client = newTestRuntime(t, Config{Outbounds: []Outbound{out}})

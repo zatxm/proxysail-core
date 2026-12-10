@@ -14,9 +14,9 @@ import (
 
 func shadowReference(t *testing.T, cfg Config) {
 	t.Helper()
-	binary := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	binary := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if binary == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required for external ShadowTLS interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required for external ShadowTLS interoperability")
 	}
 	cfg.Log.Disabled = true
 	data, e := json.Marshal(cfg)

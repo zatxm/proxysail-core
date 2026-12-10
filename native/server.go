@@ -488,7 +488,7 @@ func (r *Runtime) serveHTTP(in Inbound, c *bufferedConn, q request) error {
 			}
 		}
 		if !validUser(in.Users, username, password) {
-			_ = writeAll(c, []byte("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"Lanboat\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+			_ = writeAll(c, []byte("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"ProxySail\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
 			return errors.New("HTTP proxy authentication rejected")
 		}
 	}

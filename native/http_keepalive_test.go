@@ -341,7 +341,7 @@ func TestHTTPKeepaliveNativeAndReference(t *testing.T) {
 				if transport != "http" {
 					in.Transport.Type = "grpc"
 					if !strings.HasSuffix(transport, "-default") {
-						in.Transport.ServiceName = "lanboat"
+						in.Transport.ServiceName = "proxysail"
 					}
 					in.Transport.PermitWithoutStream = transport != "grpc-active-only"
 				}

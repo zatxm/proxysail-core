@@ -426,11 +426,11 @@ func TestTLSPinResumptionVerification(t *testing.T) {
 }
 
 func TestTLSPinsOfficialReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Skip("LANBOAT_TEST_SINGBOX15 required for TLS pin interoperability")
+		t.Skip("PROXYSAIL_TEST_SINGBOX15 required for TLS pin interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	f, g := newMutualTLSFixture(t), newMutualTLSFixture(t)
 	for _, policy := range []string{"certificate", "public-key", "either", "client-certificate", "client-public-key"} {
 		for _, direction := range []string{"client", "server"} {

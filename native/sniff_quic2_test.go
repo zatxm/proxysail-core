@@ -90,9 +90,9 @@ func TestSniffQUIC2Reassembly(t *testing.T) {
 }
 
 func TestSniffQUIC2Reference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_QUIC")
+	reference := os.Getenv("PROXYSAIL_TEST_QUIC")
 	if reference == "" {
-		t.Skip("LANBOAT_TEST_QUIC required for QUICv2 reference traffic")
+		t.Skip("PROXYSAIL_TEST_QUIC required for QUICv2 reference traffic")
 	}
 	p, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {

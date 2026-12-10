@@ -19,9 +19,9 @@ import (
 )
 
 func TestFakeTCPNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_FAKETCP_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_FAKETCP_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestFakeTCPNamespace$", "-test.v", "-test.timeout=90s")
-		cmd.Env = append(os.Environ(), "LANBOAT_FAKETCP_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_FAKETCP_CHILD=1")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated FakeTCP: %v\n%s", err, output)
@@ -244,7 +244,7 @@ func TestFakeTCPAddressScopes(t *testing.T) {
 			t.Fatal("interface scope", got, err)
 		}
 	}
-	if _, err := fakeTCPAddr(&net.TCPAddr{IP: net.ParseIP("fe80::1"), Port: 443}, "missing-lanboat-interface"); err == nil {
+	if _, err := fakeTCPAddr(&net.TCPAddr{IP: net.ParseIP("fe80::1"), Port: 443}, "missing-proxysail-interface"); err == nil {
 		t.Fatal("accepted unknown scope")
 	}
 }

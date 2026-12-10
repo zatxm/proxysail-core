@@ -276,11 +276,11 @@ func TestVMessLegacyTransports(t *testing.T) {
 }
 
 func TestVMessLegacyReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required for legacy VMess interoperability")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required for legacy VMess interoperability")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, security := range []string{"aes-128-gcm", "chacha20-poly1305", "none", "zero"} {
 		for _, count := range []int{1, 64} {
 			for _, direction := range []string{"client", "server"} {

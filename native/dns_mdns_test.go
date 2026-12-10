@@ -42,7 +42,7 @@ func TestMDNSReply(t *testing.T) {
 		{1, "device.local. 120 IN A 192.0.2.7"},
 		{28, "device.local. 120 IN AAAA 2001:db8::7"},
 		{12, "device.local. 120 IN PTR printer.local."},
-		{16, `device.local. 120 IN TXT "lanboat service"`},
+		{16, `device.local. 120 IN TXT "proxysail service"`},
 		{33, "device.local. 120 IN SRV 0 0 443 server.local."},
 		{255, "device.local. 120 IN A 192.0.2.7"},
 		{1, "device.local. 120 IN CNAME server.local."},

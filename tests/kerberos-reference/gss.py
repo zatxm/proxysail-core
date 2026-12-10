@@ -7,7 +7,7 @@ class OID(C.Structure):_fields_=[('length',U),('elements',C.c_void_p)]
 class Bindings(C.Structure):
     _fields_=[('initiator_addrtype',U),('initiator_address',Buffer),('acceptor_addrtype',U),('acceptor_address',Buffer),('application_data',Buffer)]
 
-lib=C.CDLL(os.path.join(os.environ['LANBOAT_TEST_KERBEROS'],'usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2'))
+lib=C.CDLL(os.path.join(os.environ['PROXYSAIL_TEST_KERBEROS'],'usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2'))
 def bind(name,args):
     f=getattr(lib,name);f.restype=U;f.argtypes=args;return f
 ptr=C.c_void_p;P=C.POINTER

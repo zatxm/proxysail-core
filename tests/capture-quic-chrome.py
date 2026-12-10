@@ -11,13 +11,13 @@ import tempfile
 
 stage = Path(__file__).resolve().parents[1] / '.cache/quic-client'
 stage.mkdir(parents=True, exist_ok=True)
-chrome = os.environ.get('LANBOAT_TEST_CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
+chrome = os.environ.get('PROXYSAIL_TEST_CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 if not chrome:
-    raise SystemExit('Set LANBOAT_TEST_CHROME to a Chromium executable for the isolated capture.')
+    raise SystemExit('Set PROXYSAIL_TEST_CHROME to a Chromium executable for the isolated capture.')
 for old in stage.glob('chromium-*.bin'):
     old.unlink()
 files = []
-with tempfile.TemporaryDirectory(prefix='lanboat-quic-chrome-') as profile:
+with tempfile.TemporaryDirectory(prefix='proxysail-quic-chrome-') as profile:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as listener, (stage / 'chrome-capture.log').open('w') as log:
         listener.bind(('127.0.0.1', 0))
         listener.settimeout(3)

@@ -18,9 +18,9 @@ import (
 )
 
 func TestMasquePathReferenceNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_MASQUE_PATH_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_MASQUE_PATH_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout=60s")
-		cmd.Env = append(os.Environ(), "LANBOAT_MASQUE_PATH_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_MASQUE_PATH_CHILD=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated path probe:%v\n%s", err, out)

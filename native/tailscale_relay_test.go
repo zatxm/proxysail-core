@@ -17,14 +17,14 @@ import (
 )
 
 func TestTailscaleRelayReference(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_TAILSCALE")
+	binary := os.Getenv("PROXYSAIL_TEST_TAILSCALE")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_TAILSCALE required")
+		t.Fatal("PROXYSAIL_TEST_TAILSCALE required")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary)
-	cmd.Env = append(os.Environ(), "LANBOAT_TS_RELAY_ORACLE=1")
+	cmd.Env = append(os.Environ(), "PROXYSAIL_TS_RELAY_ORACLE=1")
 	stdout, e := cmd.StdoutPipe()
 	if e != nil {
 		t.Fatal(e)

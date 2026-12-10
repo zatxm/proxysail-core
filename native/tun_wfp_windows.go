@@ -66,7 +66,7 @@ type wfpFilter struct {
 func (t *tunTunnel) blockDNSLeak() error {
 	dll := syscall.NewLazyDLL("fwpuclnt.dll")
 	var engine syscall.Handle
-	name, _ := syscall.UTF16PtrFromString("Lanboat TUN DNS")
+	name, _ := syscall.UTF16PtrFromString("ProxySail TUN DNS")
 	session := wfpSession{Display: wfpDisplay{Name: name}, Flags: 1}
 	code, _, _ := dll.NewProc("FwpmEngineOpen0").Call(0, 10, 0, uintptr(unsafe.Pointer(&session)), uintptr(unsafe.Pointer(&engine)))
 	if code != 0 {

@@ -32,7 +32,7 @@ def main():
  results=[]
  with tempfile.TemporaryDirectory() as tmp:
   work=pathlib.Path(tmp)
-  for label,binary in [('native',root/'build/proxysail-core'),('sing-box-1.15.0-alpha.13',pathlib.Path(os.environ.get('LANBOAT_TEST_SINGBOX15',root/'.cache/sing-box-1.15.0-alpha.13/sing-box')))]:
+  for label,binary in [('native',root/'build/proxysail-core'),('sing-box-1.15.0-alpha.13',pathlib.Path(os.environ.get('PROXYSAIL_TEST_SINGBOX15',root/'.cache/sing-box-1.15.0-alpha.13/sing-box')))]:
    with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
    cfg={'log':{'disabled':True},'inbounds':[{'type':'mixed','tag':'in','listen':'127.0.0.1','listen_port':port}],'outbounds':[{'type':'direct','tag':'direct'}],'route':{'rules':[{'port':53,'action':'hijack-dns'}],'final':'direct'},'dns':{'servers':[{'type':'hosts','tag':'hosts','predefined':{'modern.test':'10.0.0.7'}}],'rules':[{'domain':'txt.test','action':'predefined','answer':'txt.test. 60 IN TXT "hello world"'},{'action':'evaluate','server':'hosts','tag':'candidate'},{'match_response':'candidate','ip_cidr':'10.0.0.0/8','action':'respond'}]}}
    path=work/(label+'.json');path.write_text(json.dumps(cfg));log=(work/(label+'.log')).open('w+')

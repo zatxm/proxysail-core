@@ -21,8 +21,8 @@ import (
 )
 
 func TestKernelTLSLinux(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_KERNEL_TLS_CHILD") != "1" {
-		if os.Getenv("LANBOAT_TEST_KERNEL_TLS_VM") != "1" {
+	if os.Getenv("PROXYSAIL_TEST_KERNEL_TLS_CHILD") != "1" {
+		if os.Getenv("PROXYSAIL_TEST_KERNEL_TLS_VM") != "1" {
 			t.Skip("run scripts/test-kernel-tls.sh for isolated real-kernel validation")
 		}
 		if runtime.GOARCH != "amd64" {

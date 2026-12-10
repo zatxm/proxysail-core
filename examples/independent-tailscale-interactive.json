@@ -8,7 +8,7 @@
       "type": "tailscale",
       "tag": "tailnet",
       "state_directory": "tailscale-interactive-state",
-      "hostname": "lanboat",
+      "hostname": "proxysail",
       "on_demand": true,
       "taildrop_directory": "received-files",
       "udp_timeout": "5m"

@@ -14,9 +14,9 @@ import (
 )
 
 func TestQUICClientCaptures(t *testing.T) {
-	manifest := os.Getenv("LANBOAT_TEST_QUIC_CAPTURES")
+	manifest := os.Getenv("PROXYSAIL_TEST_QUIC_CAPTURES")
 	if manifest == "" {
-		t.Skip("set LANBOAT_TEST_QUIC_CAPTURES to the pinned capture manifest")
+		t.Skip("set PROXYSAIL_TEST_QUIC_CAPTURES to the pinned capture manifest")
 	}
 	var data struct {
 		Cases []struct {
@@ -117,9 +117,9 @@ func TestQUICClientRouteMetadata(t *testing.T) {
 }
 
 func TestQUICClientChromiumLocalCapture(t *testing.T) {
-	directory := os.Getenv("LANBOAT_TEST_CHROME_CAPTURE")
+	directory := os.Getenv("PROXYSAIL_TEST_CHROME_CAPTURE")
 	if directory == "" {
-		t.Skip("set LANBOAT_TEST_CHROME_CAPTURE for isolated real Chromium capture")
+		t.Skip("set PROXYSAIL_TEST_CHROME_CAPTURE for isolated real Chromium capture")
 	}
 	files, e := filepath.Glob(filepath.Join(directory, "chromium-*.bin"))
 	if e != nil || len(files) < 2 {
@@ -147,9 +147,9 @@ func TestQUICClientChromiumLocalCapture(t *testing.T) {
 }
 
 func TestQUICClientCaptureRouting(t *testing.T) {
-	manifest := os.Getenv("LANBOAT_TEST_QUIC_CAPTURES")
+	manifest := os.Getenv("PROXYSAIL_TEST_QUIC_CAPTURES")
 	if manifest == "" {
-		t.Skip("set LANBOAT_TEST_QUIC_CAPTURES for capture routing")
+		t.Skip("set PROXYSAIL_TEST_QUIC_CAPTURES for capture routing")
 	}
 	var captures struct {
 		Cases []struct {
@@ -216,9 +216,9 @@ func TestQUICClientCaptureRouting(t *testing.T) {
 }
 
 func TestQUICClientUQUICReference(t *testing.T) {
-	reference := os.Getenv("LANBOAT_TEST_UQUIC")
+	reference := os.Getenv("PROXYSAIL_TEST_UQUIC")
 	if reference == "" {
-		t.Skip("set LANBOAT_TEST_UQUIC to the separate uQUIC reference")
+		t.Skip("set PROXYSAIL_TEST_UQUIC to the separate uQUIC reference")
 	}
 	for _, test := range []struct{ name, want string }{{"chrome115", "quic-go"}, {"chrome146", "quic-go"}, {"firefox116", "firefox"}} {
 		t.Run(test.name, func(t *testing.T) {

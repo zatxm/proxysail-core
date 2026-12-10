@@ -154,7 +154,7 @@ func (c *tailscaleClient) startSSH() error {
 		return errors.New("Tailscale SSH server requires Linux or macOS")
 	}
 	h := hmac.New(sha256.New, c.state.Machine)
-	h.Write([]byte("lanboat/tailscale/ssh-host-ed25519/v1"))
+	h.Write([]byte("proxysail/tailscale/ssh-host-ed25519/v1"))
 	worker, e := os.Executable()
 	if e != nil {
 		return e
@@ -829,7 +829,7 @@ func (conn *tsSSHConnection) command(ch *sshChannel) {
 	}
 }
 func (conn *tsSSHConnection) agent(ctx context.Context) (string, func(), error) {
-	dir, e := os.MkdirTemp("", "lanboat-ssh-agent-")
+	dir, e := os.MkdirTemp("", "proxysail-ssh-agent-")
 	if e != nil {
 		return "", nil, e
 	}

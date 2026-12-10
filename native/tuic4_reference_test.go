@@ -27,8 +27,8 @@ func TestTUIC4BBRReference(t *testing.T) {
 }
 
 func testTUIC4ControllerReference(t *testing.T, algorithm string) {
-	serverBinary := os.Getenv("LANBOAT_TEST_TUIC4")
-	clientBinary := os.Getenv("LANBOAT_TEST_TUIC4_CLIENT")
+	serverBinary := os.Getenv("PROXYSAIL_TEST_TUIC4")
+	clientBinary := os.Getenv("PROXYSAIL_TEST_TUIC4_CLIENT")
 	if serverBinary == "" || clientBinary == "" {
 		t.Skip("TUIC4 official server and client required")
 	}

@@ -13,9 +13,9 @@ import (
 )
 
 func TestLuaReferenceSemantics(t *testing.T) {
-	binary := os.Getenv("LANBOAT_TEST_LUA")
+	binary := os.Getenv("PROXYSAIL_TEST_LUA")
 	if binary == "" {
-		t.Fatal("LANBOAT_TEST_LUA required")
+		t.Fatal("PROXYSAIL_TEST_LUA required")
 	}
 	programs := []string{
 		`local a,b=1,2;a,b=b,a;return a,b`,

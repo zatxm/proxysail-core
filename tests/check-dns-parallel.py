@@ -84,7 +84,7 @@ def cases():
 
 
 def run_case(binary, case, upstreams):
-    with tempfile.TemporaryDirectory(prefix='lanboat-dns-parallel-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-dns-parallel-') as directory:
         work = Path(directory)
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
@@ -123,7 +123,7 @@ def run_case(binary, case, upstreams):
 
 
 def main():
-    binaries = dict(native=ROOT / 'build/proxysail-core', reference=Path(os.environ.get('LANBOAT_TEST_SINGBOX15', ROOT / '.cache/sing-box-1.15.0-alpha.13/sing-box')))
+    binaries = dict(native=ROOT / 'build/proxysail-core', reference=Path(os.environ.get('PROXYSAIL_TEST_SINGBOX15', ROOT / '.cache/sing-box-1.15.0-alpha.13/sing-box')))
     for binary in binaries.values():
         subprocess.run([str(binary), 'check', '-c', str(ROOT / 'examples/independent-dns-parallel.json')], check=True, capture_output=True)
     upstreams = dict(a=Upstream(.25, '192.0.2.1'), b=Upstream(.015, '192.0.2.2'), c=Upstream(.005, '192.0.2.3'))

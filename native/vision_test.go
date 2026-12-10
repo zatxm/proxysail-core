@@ -104,8 +104,8 @@ func TestVisionIndependent(t *testing.T) {
 	visionHTTPS(t, c, tls.VersionTLS13, true)
 }
 func TestVisionReference(t *testing.T) {
-	if os.Getenv("LANBOAT_TEST_XRAY") == "" {
-		t.Fatal("LANBOAT_TEST_XRAY required")
+	if os.Getenv("PROXYSAIL_TEST_XRAY") == "" {
+		t.Fatal("PROXYSAIL_TEST_XRAY required")
 	}
 	for _, side := range []string{"client", "server"} {
 		t.Run(side, func(t *testing.T) {
@@ -151,11 +151,11 @@ func TestVisionReference(t *testing.T) {
 }
 
 func TestVisionSingBoxReference(t *testing.T) {
-	ref := os.Getenv("LANBOAT_TEST_SINGBOX15")
+	ref := os.Getenv("PROXYSAIL_TEST_SINGBOX15")
 	if ref == "" {
-		t.Fatal("LANBOAT_TEST_SINGBOX15 required")
+		t.Fatal("PROXYSAIL_TEST_SINGBOX15 required")
 	}
-	t.Setenv("LANBOAT_TEST_REFERENCE", ref)
+	t.Setenv("PROXYSAIL_TEST_REFERENCE", ref)
 	for _, side := range []string{"client", "server"} {
 		t.Run(side, func(t *testing.T) {
 			in := testInbound(t, "vless")

@@ -15,9 +15,9 @@ import (
 )
 
 func TestTLSFragmentPacketCapture(t *testing.T) {
-	if os.Getenv("LANBOAT_TLS_PACKET_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_TLS_PACKET_CHILD") != "1" {
 		command := exec.Command("unshare", "-Urn", "--", os.Args[0], "-test.run=^TestTLSFragmentPacketCapture$", "-test.v")
-		command.Env = append(os.Environ(), "LANBOAT_TLS_PACKET_CHILD=1")
+		command.Env = append(os.Environ(), "PROXYSAIL_TLS_PACKET_CHILD=1")
 		if out, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("isolated packet check: %v\n%s", err, out)
 		}

@@ -70,9 +70,9 @@ func TestTUNUnderlayChangeRebuildsSession(t *testing.T) {
 }
 
 func TestNativeTUNNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_TUN_CHILD") != "1" {
+	if os.Getenv("PROXYSAIL_TUN_CHILD") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestNativeTUNNamespace$", "-test.v", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "LANBOAT_TUN_CHILD=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_TUN_CHILD=1")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("isolated TUN test: %v\n%s", err, output)
 		} else {
@@ -164,7 +164,7 @@ func testTUNRuleSetRefreshMode(t *testing.T, redirect bool) {
 	dial("203.0.113.23", false)
 	r.Close()
 	text, e := tunCommand("/usr/sbin/nft", "", "list", "tables")
-	if e != nil || strings.Contains(text, "lanboat_") {
+	if e != nil || strings.Contains(text, "proxysail_") {
 		t.Fatal("nftables not cleaned", text, e)
 	}
 }

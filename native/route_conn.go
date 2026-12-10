@@ -312,7 +312,7 @@ func (c *routeConn) CloseWrite() error {
 
 type routeAddr string
 
-func (a routeAddr) Network() string { return "lanboat" }
+func (a routeAddr) Network() string { return "proxysail" }
 func (a routeAddr) String() string  { return string(a) }
 func (r *Runtime) dnsRouteConn(ctx context.Context, q request) (net.Conn, error) {
 	a, b := net.Pipe()

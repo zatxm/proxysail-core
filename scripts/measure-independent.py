@@ -19,7 +19,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/proxysail-core'
-PAYLOAD = b'Lanboat independent runtime\n' * 2500
+PAYLOAD = b'ProxySail independent runtime\n' * 2500
 
 
 def port(reserve=None):
@@ -425,7 +425,7 @@ def scenario(kind, origin, work):
     if transport:
         inbound['transport'] = outbound['transport'] = dict(type=transport)
         if transport == 'grpc':
-            inbound['transport']['service_name'] = 'lanboat'
+            inbound['transport']['service_name'] = 'proxysail'
         elif transport not in ('quic','mkcp'):
             inbound['transport']['path'] = '/proxy'
         if '-ws-early-' in kind:
@@ -485,7 +485,7 @@ def scenario(kind, origin, work):
         inbound.update(type='masque-server',version=[1,2,3] if version==3 else [version],address=['10.44.0.1/24','fd44::1/64'],path='/vpn/{target}/{ipproto}/')
         inbound.pop('http_version',None)
         outbound.pop('masque_mode')
-        outbound.update(type='masque-client',version=3 if kind.endswith('fallback') else version,path='/vpn/{target}/{ipproto}/',headers={'X-Application':'lanboat'})
+        outbound.update(type='masque-client',version=3 if kind.endswith('fallback') else version,path='/vpn/{target}/{ipproto}/',headers={'X-Application':'proxysail'})
         if '-tuned-' in kind:
             for endpoint in (inbound, outbound):
                 endpoint.update(idle_timeout='1m',keep_alive_period='15s',stream_receive_window='2MB',connection_receive_window='4MB',max_concurrent_streams=32)
@@ -572,24 +572,24 @@ def scenario(kind, origin, work):
     if kind.endswith('-ech-dns'):
         pem=(work/'ech-configs.pem').read_text().split('-----')[2]
         ech=base64.b64encode(base64.b64decode(pem)).decode()
-        outbound['tls']['ech']=dict(enabled=True,query_server_name='ech.lanboat.test')
-        configs[1]['dns']=dict(rules=[dict(domain='ech.lanboat.test',action='predefined',answer='ech.lanboat.test. 60 IN HTTPS 1 . ech='+ech)])
+        outbound['tls']['ech']=dict(enabled=True,query_server_name='ech.proxysail.test')
+        configs[1]['dns']=dict(rules=[dict(domain='ech.proxysail.test',action='predefined',answer='ech.proxysail.test. 60 IN HTTPS 1 . ech='+ech)])
     if kind == 'route-dns-srs':
-        origin_host = 'origin.lanboat.test'
+        origin_host = 'origin.proxysail.test'
         configs[1]['dns'] = dict(servers=[dict(type='hosts', tag='hosts', predefined={origin_host: ['127.0.0.1']})])
         configs[0]['dns'] = configs[1]['dns']
         source = work/'external-rules.json'
-        source.write_text(json.dumps(dict(version=4,rules=[dict(domain_suffix=['lanboat.test']),dict(ip_cidr=['127.0.0.0/8'])])))
+        source.write_text(json.dumps(dict(version=4,rules=[dict(domain_suffix=['proxysail.test']),dict(ip_cidr=['127.0.0.0/8'])])))
         binary_rules=work/'external-rules.srs'
         subprocess.run([str(BINARY),'rule-set','compile','-o',str(binary_rules),str(source)],check=True,capture_output=True)
         configs[1]['route'].update(rule_set=[dict(type='local',tag='external',format='binary',path=str(binary_rules))],rules=[dict(rule_set=['external'],outbound='proxy')])
     elif kind == 'route-dns-network':
-        origin_host = 'origin.lanboat.test'
+        origin_host = 'origin.proxysail.test'
         configs[0]['dns'] = dict(servers=[dict(type='hosts',tag='hosts',predefined={origin_host:['127.0.0.1']})])
         configs[1]['dns'] = dict(servers=[dict(type='local',tag='system'),dict(type='hosts',tag='fallback',predefined={origin_host:['192.0.2.254']})],final='fallback',rules=[dict(dns_server_address={'system':['0.0.0.0/0','::/0']},action='predefined',answer=origin_host+'. 60 IN A 127.0.0.1')])
         configs[1]['route']['rules'] = [dict(action='resolve'),dict(dns_server_address={'system':['0.0.0.0/0','::/0']},outbound='proxy')]
     elif kind in ('route-dns-parallel','route-dns-store'):
-        origin_host = 'origin.lanboat.test'
+        origin_host = 'origin.proxysail.test'
         records = dict(type='hosts', tag='hosts', predefined={origin_host:['127.0.0.1']})
         configs[0]['dns'] = dict(servers=[records])
         if kind == 'route-dns-store':
@@ -600,7 +600,7 @@ def scenario(kind, origin, work):
             configs[0]['inbounds'].append(dict(type='dns',tag='dns',listen='127.0.0.1',listen_port=dns_port))
             configs[1]['dns'] = dict(servers=[dict(type='udp',tag=tag,server='127.0.0.1',server_port=dns_port,detour='proxy') for tag in ('a','b')],rules=[dict(action='evaluate',server='a',tag='candidate'),dict(match_response='candidate',ip_cidr='127.0.0.0/8',action='respond',race=True),dict(action='route',server='b',speculative=True)])
     elif kind in ('route-dns-quic','route-dns-h3'):
-        origin_host = 'origin.lanboat.test'
+        origin_host = 'origin.proxysail.test'
         dns_kind = kind.removeprefix('route-dns-')
         dns_port = port()
         configs[0]['inbounds'].append(dict(type='dns-'+dns_kind,tag='dns',listen='127.0.0.1',listen_port=dns_port,tls=dict(enabled=True,certificate_path=str(work/'cert.pem'),key_path=str(work/'key.pem'))))
@@ -812,7 +812,7 @@ def main():
     origin = OriginServer(('127.0.0.1', 0), Origin)
     threading.Thread(target=origin.serve_forever, daemon=True).start()
     try:
-        with tempfile.TemporaryDirectory(prefix='lanboat-independent-') as temporary:
+        with tempfile.TemporaryDirectory(prefix='proxysail-independent-') as temporary:
             work = Path(temporary)
             subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', str(work/'key.pem'), '-out', str(work/'cert.pem'), '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1', '-days', '1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
             subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', str(work/'client-key.pem'), '-out', str(work/'client-cert.pem'), '-subj', '/CN=resource-client', '-days', '1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
@@ -822,7 +822,7 @@ def main():
                 begin='-----BEGIN '+label+'-----';end='-----END '+label+'-----'
                 path=work/name;path.write_text(begin+ech.split(begin,1)[1].split(end,1)[0]+end+'\n');path.chmod(0o600)
             for role,cert,key in [('server','cert.pem','key.pem'),('client','client-cert.pem','client-key.pem')]:
-                subprocess.run(['openssl','pkcs12','-export','-in',str(work/cert),'-inkey',str(work/key),'-out',str(work/(role+'.p12')),'-passout','env:LANBOAT_P12_MEASUREMENT_PASSWORD'],env=dict(os.environ,LANBOAT_P12_MEASUREMENT_PASSWORD='measurement-p12'),check=True,capture_output=True)
+                subprocess.run(['openssl','pkcs12','-export','-in',str(work/cert),'-inkey',str(work/key),'-out',str(work/(role+'.p12')),'-passout','env:PROXYSAIL_P12_MEASUREMENT_PASSWORD'],env=dict(os.environ,PROXYSAIL_P12_MEASUREMENT_PASSWORD='measurement-p12'),check=True,capture_output=True)
             subprocess.run(['ssh-keygen','-q','-t','ed25519','-N','','-f',str(work/'ssh_key')],check=True)
             subprocess.run(['ssh-keygen','-q','-t','ecdsa','-b','256','-a','4','-N','measurement-passphrase','-f',str(work/'ssh_ecdsa')],check=True)
             report = dict(binary_sha256=hashlib.sha256(BINARY.read_bytes()).hexdigest(), binary_bytes=BINARY.stat().st_size, platform='linux-amd64', scope='loopback TCP transfers through two independent-core processes, including external SRS,DNS,ShadowTLS/Reality cover handshakes and Vision TLS1.2/1.3 target traffic (origin/cover fixtures excluded from core RSS); not WAN, GUI or TUN measurements', scenarios=[scenario(kind, origin, work) for kind in ('vless-reality-mldsa','vless-reality-mldsa-vision','vmess-reality-mldsa-grpc','vless-reality','vless-reality-vision','vless-reality-fragment','vless-reality-h2','vmess-reality-grpc','vless-reality-xhttp','masque-endpoint-1','masque-endpoint-2','masque-endpoint-3','masque-endpoint-tuned-2','masque-endpoint-tuned-3','masque-endpoint-pmtu-3','masque-endpoint-pmtu-disabled-3','masque-endpoint-fallback','masque-endpoint-scoped-1','masque-endpoint-scoped-2','masque-endpoint-scoped-3','shadowsocks-cloak-direct','shadowsocks-cloak-aes-gcm','shadowsocks-cloak-aes128','shadowsocks-cloak-plain','shadowsocks-cloak-websocket','shadowsocks-cloak-cdn','shadowsocks-kcptun-v1','shadowsocks-kcptun-v2','shadowsocks-kcptun-v2-compressed','shadowsocks-kcptun-v2-aead','vmess-mkcp','vless-mkcp','trojan-mkcp','relay-mkcp','shadowsocks-mkcp','vless-mkcp-seed','vless-mkcp-dns','vless-mkcp-raw','shadowsocks-shadowtls-1','shadowsocks-shadowtls-2','shadowsocks-shadowtls-3','vless-shadowtls-3','vmess-shadowtls-3','relay-shadowtls-3','vless-xhttp-packet','vless-xhttp-stream-up','vless-xhttp-stream-one','vless-xhttp-h3','vmess-xhttp','trojan-xhttp','relay-xhttp','shadowsocks-xhttp','openconnect','openconnect-interactive','openconnect-dtls','openconnect-dns','openconnect-dns-dtls','masque-dns-1','masque-dns-2','masque-dns-3','hysteria-wechat','hysteria-wechat-xplus','hysteria-wechat-hop','hysteria-hop','hysteria2-hop','trojan-fragment','vless-h2-fragment','vmess-grpc-fragment','anytls-fragment','trojan-fragment-combined','vmess-legacy','hysteria-bbr','hysteria2-bbr','tuic-bbr','tuic4-bbr','juicity-bbr','hysteria2-gecko', 'hysteria2-brutal', 'hysteria2-brutal-no-compensation', 'hysteria2-ignore-bandwidth', 'hysteria-cubic', 'hysteria2-cubic', 'tuic-cubic', 'tuic4-cubic', 'juicity-cubic', 'tuic-reno', 'tuic4-reno', 'shadowsocks-gost-mws', 'shadowsocks-gost-mwss', 'shadowsocks-gost-mtls', 'shadowsocks-gost-ws', 'shadowsocks-gost-wss', 'shadowsocks-gost-tls', 'trojan-record-fragment', 'vless-h2-record-fragment', 'vmess-grpc-record-fragment', 'anytls-record-fragment', 'vmess-mux', 'vmess-mux-ws', 'vless-mux', 'vless-mux-h2', 'shadowsocks-v2ray-ws', 'shadowsocks-v2ray-wss', 'shadowsocks-v2ray-ws-mux8', 'shadowsocks-obfs-http', 'shadowsocks-obfs-tls', 'shadowsocks-v2ray-quic', 'shadowsocks-v2ray-hysteria2', 'shadowsocks-v2ray-hysteria2-open', 'shadowsocks-v2ray-hysteria2-2022', 'vmess-quic', 'vless-quic', 'trojan-quic', 'relay-quic', 'socks', 'http', 'vless-h2-keepalive', 'vmess-grpc-keepalive', 'vmess-grpc-keepalive-idle', 'shadowsocks', 'ss-camellia-128-cfb', 'ss-camellia-192-cfb', 'ss-camellia-256-cfb', 'ss-cast5-cfb', 'ss-idea-cfb', 'ss-rc2-cfb', 'ss-seed-cfb', 'ss-aes-256-cfb-ota', 'ss2022-aes-128-gcm', 'ss2022-aes-256-gcm', 'ss2022-chacha20-poly1305', 'ss2022-aes-128-gcm-multi', 'ss2022-aes-256-gcm-multi', 'brook', 'brook-ws', 'brook-wss', 'brook-quic', 'brook-simple-ws', 'brook-simple-wss', 'brook-simple-quic', 'trojan', 'trojan-mux', 'trojan-mux-ws', 'trojan-mux-ss', 'trojan-ss-aes128', 'trojan-ss-chacha', 'trojan-ss-ws', 'vmess-length-aes-padding', 'vmess-length-chacha', 'trojan-mtls', 'vless-h2-mtls', 'hysteria2-mtls', 'vless', 'vmess', 'anytls', 'relay', 'relay-bind', 'vmess-ws', 'vless-ws-early-path', 'vless-ws-early-header', 'trojan-ws-early-small', 'vless-httpupgrade', 'vless-h2', 'vmess-grpc', 'ssr-aes128', 'ssr-chain-a', 'ssr-tls', 'snell-1', 'snell-4', 'snell-5', 'snell-4-mux', 'snell-4-http', 'hysteria2', 'hysteria2-salamander', 'tuic', 'tuic-quic','hysteria','tuic4','tuic4-quic','ssh','ssh-ecdsa-encrypted','wireguard','wireguard-amnezia-v1','wireguard-amnezia-v2','wireguard-amnezia-v3','wireguard-wgobfs','juicity','trusttunnel-h2','trusttunnel-h3','naive-h2','naive-h3','masque-ip','masque-udp','masque-h1-ip','masque-h1-udp','masque-h2-ip','masque-h2-udp','masque-cleartext-h1-ip','masque-cleartext-h1-udp','masque-cleartext-h2-ip','masque-cleartext-h2-udp','masque-reverse-1','masque-reverse-2','masque-reverse-3','mieru-tcp','mieru-udp','mieru-tcp-pattern','mieru-udp-pattern','vless-vision-plain','vless-vision-tls12','vless-vision-tls13','route-dns-srs','route-dns-quic','route-dns-h3','route-dns-parallel','route-dns-store','route-dns-network','trojan-pkcs12','hysteria2-pkcs12','trojan-ech','hysteria2-ech','trojan-ech-dns')])

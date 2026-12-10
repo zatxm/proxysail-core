@@ -23,10 +23,10 @@ func DesktopTUNInbound() Inbound {
 	}
 	switch runtime.GOOS {
 	case "linux":
-		in.InterfaceName, in.DNSMode = "lanboat-tun0", "routed"
+		in.InterfaceName, in.DNSMode = "proxysail-tun0", "routed"
 		in.IPRoute2TableIndex, in.IPRoute2RuleIndex = DesktopTUNTable, DesktopTUNPriority
 	case "windows":
-		in.InterfaceName = "Lanboat"
+		in.InterfaceName = "ProxySail"
 	}
 	return in
 }
@@ -60,7 +60,7 @@ func OpenDesktopTUN(ctx context.Context, dnsOwner string) (DesktopTUNInfo, io.Re
 	}
 	if in.InterfaceName != "" {
 		if _, err := net.InterfaceByName(in.InterfaceName); err == nil {
-			return DesktopTUNInfo{}, nil, errors.New("Lanboat TUN interface already exists")
+			return DesktopTUNInfo{}, nil, errors.New("ProxySail TUN interface already exists")
 		}
 	}
 	r := &Runtime{ctx: ctx, logger: zap.NewNop(), config: Config{Inbounds: []Inbound{in}}}

@@ -204,10 +204,10 @@ func TestNetworkManagerRejectSender(t *testing.T) {
 }
 
 func TestNetworkMetadataLinuxNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_NETWORK_NAMESPACE") != "1" {
+	if os.Getenv("PROXYSAIL_NETWORK_NAMESPACE") != "1" {
 		ns, _ := os.Readlink("/proc/self/ns/net")
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run", "^TestNetworkMetadataLinuxNamespace$", "-test.v", "-test.timeout=60s")
-		cmd.Env = append(os.Environ(), "LANBOAT_NETWORK_NAMESPACE=1", "LANBOAT_NETWORK_PARENT_NS="+ns)
+		cmd.Env = append(os.Environ(), "PROXYSAIL_NETWORK_NAMESPACE=1", "PROXYSAIL_NETWORK_PARENT_NS="+ns)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated network metadata: %v\n%s", err, output)
@@ -216,7 +216,7 @@ func TestNetworkMetadataLinuxNamespace(t *testing.T) {
 		return
 	}
 	ns, _ := os.Readlink("/proc/self/ns/net")
-	parent := os.Getenv("LANBOAT_NETWORK_PARENT_NS")
+	parent := os.Getenv("PROXYSAIL_NETWORK_PARENT_NS")
 	if ns == "" || parent == "" || ns == parent {
 		t.Fatal("test requires a private network namespace")
 	}

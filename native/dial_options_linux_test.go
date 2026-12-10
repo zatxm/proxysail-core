@@ -114,7 +114,7 @@ func TestDialOptionsLinuxUDP(t *testing.T) {
 }
 
 func TestDialOptionsLinuxInterfaceOverride(t *testing.T) {
-	r := newTestRuntime(t, Config{Route: Route{DefaultInterface: "lanboat-missing"}, Outbounds: []Outbound{{Type: "direct", DialOptions: DialOptions{BindInterface: "lo"}}}})
+	r := newTestRuntime(t, Config{Route: Route{DefaultInterface: "proxysail-missing"}, Outbounds: []Outbound{{Type: "direct", DialOptions: DialOptions{BindInterface: "lo"}}}})
 	conn, err := r.Dial(context.Background(), "tcp", tcpEcho(t))
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func TestDialOptionsLinuxDetourOwnsSocket(t *testing.T) {
 	server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
 	o := testOutbound(t, in, server.Address("server"))
 	o.Detour = "upstream"
-	o.BindInterface = "lanboat-missing"
+	o.BindInterface = "proxysail-missing"
 	r := newTestRuntime(t, Config{Outbounds: []Outbound{o, {Type: "direct", Tag: "upstream", DialOptions: DialOptions{Inet4BindAddress: "127.0.0.2"}}}})
 	conn, err := r.Dial(context.Background(), "tcp", tcpEcho(t))
 	if err != nil {

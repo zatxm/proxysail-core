@@ -192,7 +192,7 @@ func (c *trustClient) connectH3Once(ctx context.Context, authority string) (net.
 	if d, ok := ctx.Deadline(); ok {
 		s.SetDeadline(d)
 	}
-	requestHeaders := [][2]string{{":method", "CONNECT"}, {":authority", authority}, {"user-agent", runtime.GOOS + " Lanboat " + authority}, {"proxy-authorization", c.authorization()}}
+	requestHeaders := [][2]string{{":method", "CONNECT"}, {":authority", authority}, {"user-agent", runtime.GOOS + " ProxySail " + authority}, {"proxy-authorization", c.authorization()}}
 	block := h3Encode(requestHeaders)
 	e = h3WriteFrame(s, 1, block)
 	if e == nil {

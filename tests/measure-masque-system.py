@@ -17,7 +17,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/proxysail-core'
-PAYLOAD = b'Lanboat MASQUE system\n' * 3500
+PAYLOAD = b'ProxySail MASQUE system\n' * 3500
 
 
 class Origin(http.server.BaseHTTPRequestHandler):
@@ -209,7 +209,7 @@ def main():
         subprocess.run(['unshare', '-Urn', sys.executable, __file__, '--namespace'], check=True, cwd=ROOT)
         return
     command('ip', 'link', 'set', 'lo', 'up')
-    with tempfile.TemporaryDirectory(prefix='lanboat-masque-system-') as directory:
+    with tempfile.TemporaryDirectory(prefix='proxysail-masque-system-') as directory:
         work = Path(directory)
         command('openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',
                 '-keyout', str(work/'key.pem'), '-out', str(work/'cert.pem'), '-subj', '/CN=localhost', '-days', '1')

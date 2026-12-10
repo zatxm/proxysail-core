@@ -204,7 +204,7 @@ func TestDTLS13CipherOffer(t *testing.T) {
 
 func FuzzDTLS13Hello(f *testing.F) {
 	o := &ocDTLS{psk: bytes.Repeat([]byte{7}, 32), suites: []uint16{0x1301, 0x1302, 0x1303}}
-	d := &dtls13{identity: []byte("lanboat")}
+	d := &dtls13{identity: []byte("proxysail")}
 	d.init(o)
 	b, err := d.clientHello(nil)
 	if err != nil {

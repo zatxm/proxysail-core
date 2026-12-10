@@ -20,9 +20,9 @@ import (
 
 func startCloakReference(t *testing.T, role string, config map[string]any, args ...string) {
 	t.Helper()
-	dir := os.Getenv("LANBOAT_TEST_CLOAK")
+	dir := os.Getenv("PROXYSAIL_TEST_CLOAK")
 	if dir == "" {
-		t.Skip("LANBOAT_TEST_CLOAK must contain official2.12.0 binaries")
+		t.Skip("PROXYSAIL_TEST_CLOAK must contain official2.12.0 binaries")
 	}
 	work := t.TempDir()
 	path := filepath.Join(work, "config.json")

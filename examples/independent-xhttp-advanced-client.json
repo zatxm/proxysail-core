@@ -19,7 +19,7 @@
       "uuid": "2b2d59c9-a4e1-4efa-a694-12b6f063093c",
       "transport": {
         "type": "xhttp",
-        "path": "/lanboat-xhttp",
+        "path": "/proxysail-xhttp",
         "mode": "packet-up",
         "x_padding_obfs_mode": true,
         "x_padding_bytes": "100-1000",

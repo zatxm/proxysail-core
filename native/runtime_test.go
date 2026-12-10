@@ -145,7 +145,7 @@ func assertTCP(t *testing.T, client *Runtime, excludedPorts ...uint16) {
 
 func assertTCPTimeout(t *testing.T, client *Runtime, timeout time.Duration, excludedPorts ...uint16) {
 	t.Helper()
-	want := strings.Repeat("independent Lanboat transfer\n", 10000)
+	want := strings.Repeat("independent ProxySail transfer\n", 10000)
 	origin := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if auth := req.Header.Get("Proxy-Authorization"); auth != "" {
 			t.Error("proxy credentials reached origin")

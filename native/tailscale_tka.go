@@ -423,7 +423,7 @@ func (t *tsTKA) signature(m tsCBOR, node []byte, depth int) bool {
 }
 func (c *tailscaleClient) lockKey() ed25519.PrivateKey {
 	h := hmac.New(sha256.New, c.machine.Bytes())
-	h.Write([]byte("lanboat/tailscale/tailnet-lock-ed25519/v1"))
+	h.Write([]byte("proxysail/tailscale/tailnet-lock-ed25519/v1"))
 	return ed25519.NewKeyFromSeed(h.Sum(nil))
 }
 func (c *tailscaleClient) lockPublic() string {

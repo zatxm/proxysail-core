@@ -123,9 +123,9 @@ func TestListenOptionsLinuxMPTCP(t *testing.T) {
 	}
 }
 func TestListenOptionsLinuxMarkNamespace(t *testing.T) {
-	if os.Getenv("LANBOAT_LISTEN_NAMESPACE") != "1" {
+	if os.Getenv("PROXYSAIL_LISTEN_NAMESPACE") != "1" {
 		cmd := exec.Command("unshare", "-Urn", os.Args[0], "-test.run=^TestListenOptionsLinuxMarkNamespace$", "-test.v", "-test.timeout=20s")
-		cmd.Env = append(os.Environ(), "LANBOAT_LISTEN_NAMESPACE=1")
+		cmd.Env = append(os.Environ(), "PROXYSAIL_LISTEN_NAMESPACE=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("isolated listener marks: %v\n%s", err, out)

@@ -17,9 +17,9 @@ import (
 
 func startSIP003Reference(t *testing.T, kind, listen, target, mask string, tls TLSOptions) {
 	t.Helper()
-	dir := os.Getenv("LANBOAT_TEST_SIP003")
+	dir := os.Getenv("PROXYSAIL_TEST_SIP003")
 	if dir == "" {
-		t.Skip("LANBOAT_TEST_SIP003 required for unmodified plugin reference processes")
+		t.Skip("PROXYSAIL_TEST_SIP003 required for unmodified plugin reference processes")
 	}
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {

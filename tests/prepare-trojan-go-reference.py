@@ -27,6 +27,6 @@ binary.write_bytes(data)
 binary.chmod(0o755)
 report = dict(project='p4gefau1t/trojan-go', version='v0.10.6', commit='2dc60f52e79ff8b910e78e444f1e80678e936450',
               url=URL, archive_sha256=ARCHIVE, binary_sha256=BINARY,
-              scope='Official unmodified Linux amd64 release, external test-only process. No protocol code or dependency linked into Lanboat; UDP reference interoperability limited to4096 bytes, native endpoints separately validate60000 bytes.')
+              scope='Official unmodified Linux amd64 release, external test-only process. No protocol code or dependency linked into ProxySail; UDP reference interoperability limited to4096 bytes, native endpoints separately validate60000 bytes.')
 (ROOT / 'provenance.json').write_text(json.dumps(report, indent=2) + '\n')
 print(binary)

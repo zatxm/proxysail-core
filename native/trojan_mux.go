@@ -50,7 +50,7 @@ func (p *trojanMuxClient) session(ctx context.Context) (*smuxSession, error) {
 		c = &ssConn{Conn: c, key: p.runtime.keys["out:"+p.outbound.Tag], replay: &p.runtime.replay, lineSalt: p.outbound.Transport.Type == ""}
 	}
 	sum := sha256.Sum224([]byte(p.outbound.Password))
-	a, _ := encodeAddress("mux.lanboat:443")
+	a, _ := encodeAddress("mux.proxysail:443")
 	header := append([]byte(hex.EncodeToString(sum[:])+"\r\n"), 127)
 	header = append(header, a...)
 	header = append(header, 13, 10)
