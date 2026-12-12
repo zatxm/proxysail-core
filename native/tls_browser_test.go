@@ -445,7 +445,7 @@ func TestTrojanIOSFingerprint(t *testing.T) {
 func TestBrowserTLSHandshake(t *testing.T) {
 	for _, profile := range append([]string{"safari15_3", "safari15_5", "safari16_0", "safari26_3"}, browserProfiles...) {
 		for _, group := range []tls.CurveID{tls.X25519, tls.CurveP256, tls.X25519MLKEM768} {
-			if !slices.Contains([]string{"safari26_3", "chrome140", "chrome150", "firefox148"}, profile) && group == tls.X25519MLKEM768 {
+			if !slices.Contains([]string{"safari26_3", "chrome140", "chrome150", "chrome155", "firefox148"}, profile) && group == tls.X25519MLKEM768 {
 				continue
 			}
 			t.Run(profile+"/"+group.String(), func(t *testing.T) {

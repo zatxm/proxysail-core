@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"math/big"
 	"net"
@@ -13,7 +14,14 @@ import (
 	"strings"
 )
 
-var browserProfiles = []string{"chrome100", "chrome110", "chrome120", "chrome140", "chrome150", "firefox109", "firefox117", "firefox120", "firefox148", "random"}
+var browserProfiles = []string{"chrome100", "chrome110", "chrome120", "chrome140", "chrome150", "chrome155", "firefox109", "firefox117", "firefox120", "firefox148", "random"}
+
+// DER-encoded identifiers advertised by the Chrome 155 root store.
+var chrome155Anchors, _ = hex.DecodeString("00b8" +
+	"0582df1302010582df1302060582df13020d0582df13020e0582df13020f0582df1302120582df1302130582df130214" +
+	"08839a648c9b2d010708839a648c9b2d010808839a648c9b2d010908839a648c9b2d010a08839a648c9b2d010b" +
+	"08839a648c9b2d010c08839a648c9b2d010d08839a648c9b2d011208839a648c9b2d0113" +
+	"04d679090104d679090404d679090504d679090604d679090704d679090804d679090a04d679090b04d679090c04d679090d04d679090f")
 
 func browserShuffle[T any](v []T) {
 	for i := len(v) - 1; i > 0; i-- {
@@ -31,7 +39,7 @@ func (h *stClientHello) initModernBrowser(name string) error {
 		return errors.New("unknown browser profile")
 	}
 	h.browser = name
-	var entropy [5]byte
+	var entropy [6]byte
 	rand.Read(entropy[:])
 	for i, b := range entropy {
 		v := uint16(b&15)*16 + 10
@@ -49,11 +57,14 @@ func (h *stClientHello) initModernBrowser(name string) error {
 		if name == "chrome120" {
 			h.extensions = slices.Insert(h.extensions, 16, 0xfe0d)
 		}
-		if name == "chrome140" || name == "chrome150" {
+		if name == "chrome140" || name == "chrome150" || name == "chrome155" {
 			h.groups = append([]tls.CurveID{tls.X25519MLKEM768}, h.groups...)
 			h.extensions = []uint16{0x0a0a, 0, 23, 0xff01, 10, 11, 35, 16, 5, 13, 18, 51, 45, 43, 27, 17613, 0xfe0d, 0x1a1a}
-			if name == "chrome150" {
+			if name == "chrome150" || name == "chrome155" {
 				h.extensions = slices.Insert(h.extensions, 17, 51764)
+			}
+			if name == "chrome155" {
+				h.grease[4] = h.grease[3]
 			}
 		}
 		if name != "chrome100" {
@@ -99,6 +110,9 @@ func (h *stClientHello) initModernBrowser(name string) error {
 			payload = 144 + int(entropy[0]&3)*32
 		}
 		h.echGrease = append([]byte{0, 0, 1, 0, 1, entropy[1]}, stVector(make([]byte, 32), 2)...)
+		if name == "chrome155" && entropy[5]&1 != 0 {
+			h.echGrease[4] = 3
+		}
 		h.echGrease = append(h.echGrease, stVector(make([]byte, payload), 2)...)
 		rand.Read(h.echGrease[8:40])
 		rand.Read(h.echGrease[42:])
@@ -156,7 +170,11 @@ func (h *stClientHello) modernBrowserHello(cookie []byte) ([]byte, error) {
 		case 5:
 			value = []byte{1, 0, 0, 0, 0}
 		case 13:
-			value = stVector(browserWords(browserSignatures(h.browser)...), 2)
+			signatures := browserSignatures(h.browser)
+			if h.browser == "chrome155" {
+				signatures = append([]uint16{h.grease[5]}, signatures...)
+			}
+			value = stVector(browserWords(signatures...), 2)
 		case 34:
 			value = stVector(browserWords(0x0403, 0x0503, 0x0603, 0x0203), 2)
 		case 51:
@@ -211,6 +229,9 @@ func (h *stClientHello) modernBrowserHello(cookie []byte) ([]byte, error) {
 			value = []byte{0, 3, 2, 'h', '2'}
 		case 51764:
 			value = []byte{0, 0}
+			if h.browser == "chrome155" {
+				value = chrome155Anchors
+			}
 		case 0xfe0d:
 			value = h.echGrease
 		case 21:

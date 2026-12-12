@@ -592,11 +592,17 @@ func (r *Runtime) routeDial(ctx context.Context, q request) (net.Conn, error) {
 	if r.ctx.Err() != nil {
 		return nil, net.ErrClosed
 	}
-	if q.network == "tcp" && q.address == genericMuxAddress {
+	if q.network == "tcp" && (q.address == genericMuxAddress || q.address == packetAddrDestination) {
 		for _, in := range r.config.Inbounds {
-			if in.Tag == q.inbound && in.Multiplex.Enabled {
-				return &genericMuxTarget{request: q, options: in.Multiplex}, nil
+			if in.Tag != q.inbound {
+				continue
 			}
+			if q.address == genericMuxAddress && in.Multiplex.Enabled || q.address == packetAddrDestination && in.PacketEncoding == "stream" {
+				return &inboundStreamTarget{request: q, options: in.Multiplex}, nil
+			}
+		}
+		if q.address == packetAddrDestination {
+			return nil, errors.New("PacketAddr is disabled on this inbound")
 		}
 		return nil, errors.New("multiplex is disabled on this inbound")
 	}

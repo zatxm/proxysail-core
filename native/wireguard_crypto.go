@@ -5,6 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/hmac"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -58,19 +59,33 @@ func wgKey(raw string) ([]byte, error) {
 	}
 	return b, nil
 }
-func wgNoiseHash(remote []byte) (ck, h []byte) {
-	ck = blake2s([]byte("Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s"), nil, 32)
+func wgNoiseHash(remote []byte, hybrid bool) (ck, h []byte) {
+	protocol := "Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s"
+	if hybrid {
+		protocol = "Noise_IKhfs+psk2_25519+MLKEM768_ChaChaPoly_BLAKE2s"
+	}
+	ck = blake2s([]byte(protocol), nil, 32)
 	h = wgHashMix(ck, []byte("WireGuard v1 zx2c4 Jason@zx2c4.com"))
 	h = wgHashMix(h, remote)
 	return
 }
 func wgEncrypt(key, plain, aad []byte) []byte {
+	return wgEncryptNonce(key, plain, aad, 0)
+}
+func wgEncryptNonce(key, plain, aad []byte, counter byte) []byte {
 	a, _ := newChaChaAEAD(key, false)
-	return a.Seal(nil, make([]byte, 12), plain, aad)
+	var nonce [12]byte
+	nonce[4] = counter
+	return a.Seal(nil, nonce[:], plain, aad)
 }
 func wgDecrypt(key, body, aad []byte) ([]byte, error) {
+	return wgDecryptNonce(key, body, aad, 0)
+}
+func wgDecryptNonce(key, body, aad []byte, counter byte) ([]byte, error) {
 	a, _ := newChaChaAEAD(key, false)
-	return a.Open(nil, make([]byte, 12), body, aad)
+	var nonce [12]byte
+	nonce[4] = counter
+	return a.Open(nil, nonce[:], body, aad)
 }
 func wgMAC1(message, pub []byte) []byte {
 	return blake2s(message, blake2s(append([]byte("mac1----"), pub...), nil, 32), 16)
@@ -91,6 +106,7 @@ func wgIndex() uint32 {
 
 type wgHandshake struct {
 	private, ephemeral          *ecdh.PrivateKey
+	kem                         *mlkem.DecapsulationKey768
 	remote, psk, ck, h, message []byte
 	retryCookie                 []byte
 	index                       uint32
@@ -114,12 +130,22 @@ func wgInitiate(private *ecdh.PrivateKey, remote, psk []byte) (*wgHandshake, err
 	return wgInitiateKind(private, remote, psk, 1)
 }
 func wgInitiateKind(private *ecdh.PrivateKey, remote, psk []byte, kind uint32) (*wgHandshake, error) {
+	return wgInitiateHandshake(private, remote, psk, kind, false)
+}
+
+const (
+	wgHybridInitSize     = 148 + mlkem.EncapsulationKeySize768 + 16
+	wgHybridResponseSize = 92 + mlkem.CiphertextSize768 + 16
+	tsWGRetry            = uint32(1 << 31)
+)
+
+func wgInitiateHandshake(private *ecdh.PrivateKey, remote, psk []byte, kind uint32, hybrid bool) (*wgHandshake, error) {
 	ephemeral, e := ecdh.X25519().GenerateKey(rand.Reader)
 	if e != nil {
 		return nil, e
 	}
 	s := &wgHandshake{private: private, ephemeral: ephemeral, remote: remote, psk: psk, index: wgIndex(), at: time.Now()}
-	s.ck, s.h = wgNoiseHash(remote)
+	s.ck, s.h = wgNoiseHash(remote, hybrid)
 	pub := ephemeral.PublicKey().Bytes()
 	s.ck = wgKDF(s.ck, pub, 1)[0]
 	s.h = wgHashMix(s.h, pub)
@@ -129,7 +155,18 @@ func wgInitiateKind(private *ecdh.PrivateKey, remote, psk []byte, kind uint32) (
 	}
 	k := wgKDF(s.ck, dh, 2)
 	s.ck = k[0]
-	static := wgEncrypt(k[1], private.PublicKey().Bytes(), s.h)
+	var kem []byte
+	var nonce byte
+	if hybrid {
+		s.kem, e = mlkem.GenerateKey768()
+		if e != nil {
+			return nil, e
+		}
+		kem = wgEncrypt(k[1], s.kem.EncapsulationKey().Bytes(), s.h)
+		s.h = wgHashMix(s.h, kem)
+		nonce = 1
+	}
+	static := wgEncryptNonce(k[1], private.PublicKey().Bytes(), s.h, nonce)
 	s.h = wgHashMix(s.h, static)
 	dh, e = wgDH(private, remote)
 	if e != nil {
@@ -142,6 +179,7 @@ func wgInitiateKind(private *ecdh.PrivateKey, remote, psk []byte, kind uint32) (
 	b := binary.LittleEndian.AppendUint32(nil, kind)
 	b = binary.LittleEndian.AppendUint32(b, s.index)
 	b = append(b, pub...)
+	b = append(b, kem...)
 	b = append(b, static...)
 	b = append(b, stamp...)
 	b = append(b, wgMAC1(b, remote)...)
@@ -153,15 +191,24 @@ func wgReadInitiation(private *ecdh.PrivateKey, b []byte) (remote, stamp, ck, h 
 	return wgReadInitiationKind(private, b, 1)
 }
 func wgReadInitiationKind(private *ecdh.PrivateKey, b []byte, kind uint32) (remote, stamp, ck, h []byte, err error) {
-	if len(b) != 148 || binary.LittleEndian.Uint32(b) != kind {
+	remote, stamp, ck, h, _, err = wgReadHandshakeInitiation(private, b, kind, false)
+	return
+}
+func wgReadHandshakeInitiation(private *ecdh.PrivateKey, b []byte, kind uint32, hybrid bool) (remote, stamp, ck, h []byte, kem *mlkem.EncapsulationKey768, err error) {
+	want := 148
+	if hybrid {
+		want = wgHybridInitSize
+	}
+	if len(b) != want || binary.LittleEndian.Uint32(b) != kind {
 		err = errors.New("invalid WireGuard initiation")
 		return
 	}
-	if subtle.ConstantTimeCompare(wgMAC1(b[:116], private.PublicKey().Bytes()), b[116:132]) != 1 {
+	end := len(b) - 32
+	if subtle.ConstantTimeCompare(wgMAC1(b[:end], private.PublicKey().Bytes()), b[end:end+16]) != 1 {
 		err = errors.New("invalid WireGuard MAC1")
 		return
 	}
-	ck, h = wgNoiseHash(private.PublicKey().Bytes())
+	ck, h = wgNoiseHash(private.PublicKey().Bytes(), hybrid)
 	ephemeral := b[8:40]
 	ck = wgKDF(ck, ephemeral, 1)[0]
 	h = wgHashMix(h, ephemeral)
@@ -172,25 +219,47 @@ func wgReadInitiationKind(private *ecdh.PrivateKey, b []byte, kind uint32) (remo
 	}
 	k := wgKDF(ck, dh, 2)
 	ck = k[0]
-	remote, err = wgDecrypt(k[1], b[40:88], h)
+	offset := 40
+	var nonce byte
+	if hybrid {
+		sealed := b[offset : offset+mlkem.EncapsulationKeySize768+16]
+		var public []byte
+		public, err = wgDecrypt(k[1], sealed, h)
+		if err != nil {
+			return
+		}
+		kem, err = mlkem.NewEncapsulationKey768(public)
+		if err != nil {
+			return
+		}
+		h = wgHashMix(h, sealed)
+		offset += len(sealed)
+		nonce = 1
+	}
+	static := b[offset : offset+48]
+	remote, err = wgDecryptNonce(k[1], static, h, nonce)
 	if err != nil {
 		return
 	}
-	h = wgHashMix(h, b[40:88])
+	h = wgHashMix(h, static)
 	dh, err = wgDH(private, remote)
 	if err != nil {
 		return
 	}
 	k = wgKDF(ck, dh, 2)
 	ck = k[0]
-	stamp, err = wgDecrypt(k[1], b[88:116], h)
-	h = wgHashMix(h, b[88:116])
+	timestamp := b[offset+len(static) : end]
+	stamp, err = wgDecrypt(k[1], timestamp, h)
+	h = wgHashMix(h, timestamp)
 	return
 }
 func wgRespond(private *ecdh.PrivateKey, remote, psk, ck, h, init []byte) ([]byte, *wgTransport, error) {
 	return wgRespondKind(private, remote, psk, ck, h, init, 2)
 }
 func wgRespondKind(private *ecdh.PrivateKey, remote, psk, ck, h, init []byte, kind uint32) ([]byte, *wgTransport, error) {
+	return wgRespondHandshake(private, remote, psk, ck, h, init, kind, nil)
+}
+func wgRespondHandshake(private *ecdh.PrivateKey, remote, psk, ck, h, init []byte, kind uint32, kem *mlkem.EncapsulationKey768) ([]byte, *wgTransport, error) {
 	ephemeral, e := ecdh.X25519().GenerateKey(rand.Reader)
 	if e != nil {
 		return nil, nil, e
@@ -202,7 +271,17 @@ func wgRespondKind(private *ecdh.PrivateKey, remote, psk, ck, h, init []byte, ki
 	if e != nil {
 		return nil, nil, e
 	}
-	ck = wgKDF(ck, dh, 1)[0]
+	var encryptedKEM []byte
+	if kem != nil {
+		keys := wgKDF(ck, dh, 2)
+		secret, ciphertext := kem.Encapsulate()
+		encryptedKEM = wgEncrypt(keys[1], ciphertext, h)
+		h = wgHashMix(h, encryptedKEM)
+		ck = wgKDF(keys[0], secret, 1)[0]
+		clear(secret)
+	} else {
+		ck = wgKDF(ck, dh, 1)[0]
+	}
 	dh, e = wgDH(ephemeral, remote)
 	if e != nil {
 		return nil, nil, e
@@ -218,6 +297,7 @@ func wgRespondKind(private *ecdh.PrivateKey, remote, psk, ck, h, init []byte, ki
 	b = binary.LittleEndian.AppendUint32(b, t.local)
 	b = binary.LittleEndian.AppendUint32(b, t.remote)
 	b = append(b, pub...)
+	b = append(b, encryptedKEM...)
 	b = append(b, empty...)
 	b = append(b, wgMAC1(b, remote)...)
 	b = append(b, make([]byte, 16)...)
@@ -227,10 +307,15 @@ func (s *wgHandshake) response(b []byte) (*wgTransport, error) {
 	return s.responseKind(b, 2)
 }
 func (s *wgHandshake) responseKind(b []byte, kind uint32) (*wgTransport, error) {
-	if len(b) != 92 || binary.LittleEndian.Uint32(b) != kind || binary.LittleEndian.Uint32(b[8:]) != s.index {
+	want := 92
+	if s.kem != nil {
+		want = wgHybridResponseSize
+	}
+	if len(b) != want || binary.LittleEndian.Uint32(b) != kind || binary.LittleEndian.Uint32(b[8:]) != s.index {
 		return nil, errors.New("invalid WireGuard response")
 	}
-	if subtle.ConstantTimeCompare(wgMAC1(b[:60], s.private.PublicKey().Bytes()), b[60:76]) != 1 {
+	end := len(b) - 32
+	if subtle.ConstantTimeCompare(wgMAC1(b[:end], s.private.PublicKey().Bytes()), b[end:end+16]) != 1 {
 		return nil, errors.New("invalid WireGuard response MAC1")
 	}
 	ck, h := append([]byte{}, s.ck...), append([]byte{}, s.h...)
@@ -241,7 +326,25 @@ func (s *wgHandshake) responseKind(b []byte, kind uint32) (*wgTransport, error) 
 	if e != nil {
 		return nil, e
 	}
-	ck = wgKDF(ck, dh, 1)[0]
+	offset := 44
+	if s.kem != nil {
+		keys := wgKDF(ck, dh, 2)
+		sealed := b[offset : offset+mlkem.CiphertextSize768+16]
+		ciphertext, err := wgDecrypt(keys[1], sealed, h)
+		if err != nil {
+			return nil, err
+		}
+		secret, err := s.kem.Decapsulate(ciphertext)
+		if err != nil {
+			return nil, err
+		}
+		h = wgHashMix(h, sealed)
+		ck = wgKDF(keys[0], secret, 1)[0]
+		clear(secret)
+		offset += len(sealed)
+	} else {
+		ck = wgKDF(ck, dh, 1)[0]
+	}
 	dh, e = wgDH(s.private, pub)
 	if e != nil {
 		return nil, e
@@ -250,7 +353,7 @@ func (s *wgHandshake) responseKind(b []byte, kind uint32) (*wgTransport, error) 
 	k := wgKDF(ck, s.psk, 3)
 	ck = k[0]
 	h = wgHashMix(h, k[1])
-	if _, e = wgDecrypt(k[2], b[44:60], h); e != nil {
+	if _, e = wgDecrypt(k[2], b[offset:end], h); e != nil {
 		return nil, e
 	}
 	keys := wgKDF(ck, nil, 2)
@@ -265,11 +368,12 @@ func (s *wgHandshake) cookieKind(b []byte, kind uint32) error {
 	}
 	key := blake2s(append([]byte("cookie--"), s.remote...), nil, 32)
 	a, _ := newChaChaAEAD(key, true)
-	cookie, e := a.Open(nil, b[8:32], b[32:], s.message[116:132])
+	end := len(s.message) - 16
+	cookie, e := a.Open(nil, b[8:32], b[32:], s.message[end-16:end])
 	if e != nil {
 		return e
 	}
-	copy(s.message[132:], blake2s(s.message[:132], cookie, 16))
+	copy(s.message[end:], blake2s(s.message[:end], cookie, 16))
 	s.retryCookie = append(s.retryCookie[:0], cookie...)
 	return nil
 }

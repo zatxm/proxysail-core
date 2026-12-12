@@ -32,7 +32,8 @@ func (v *headerValues) UnmarshalJSON(raw []byte) error {
 }
 
 type Transport struct {
-	KCP *MKCPOptions `json:"kcp,omitempty"`
+	KCP    *MKCPOptions   `json:"kcp,omitempty"`
+	XDrive *XDriveOptions `json:"xdrive,omitempty"`
 	XHTTPOptions
 	closeProbe          bool
 	rawUpgrade          bool
@@ -73,6 +74,9 @@ func (t Transport) validateFor(protocol string) error {
 	if t.Type == "" {
 		return nil
 	}
+	if t.Type == "xdrive" && protocol != "vless" {
+		return errors.New("XDRIVE requires VLESS")
+	}
 	if protocol == "brook" && (t.Type == "ws" || t.Type == "quic") {
 		if t.MaxEarlyData != 0 || t.EarlyDataHeaderName != "" {
 			return errors.New("Brook WebSocket does not use V2Ray early data")
@@ -87,6 +91,9 @@ func (t Transport) validateFor(protocol string) error {
 }
 
 func (t Transport) validate() error {
+	if err := t.XDrive.validate(t.Type); err != nil {
+		return err
+	}
 	if e := t.validateMKCP(); e != nil {
 		return e
 	}
@@ -137,9 +144,9 @@ func (t Transport) validate() error {
 		}
 		return nil
 	}
-	if t.Type == "quic" || t.Type == "mkcp" {
+	if t.Type == "quic" || t.Type == "mkcp" || t.Type == "xdrive" {
 		if t.Path != "" || t.Host != "" || len(t.Headers) != 0 || t.Method != "" || t.ServiceName != "" {
-			return errors.New("UDP stream transports accept no HTTP options")
+			return errors.New("QUIC, mKCP and XDRIVE transports accept no HTTP options")
 		}
 		return nil
 	}

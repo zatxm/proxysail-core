@@ -304,7 +304,7 @@ func TestACMEReferenceKeyTypesAndEAB(t *testing.T) {
 
 func TestACMEReferenceSharedPorts(t *testing.T) {
 	f := newACMEFixture(t, false)
-	for _, challenge := range []string{"http", "tls", "tls-h2"} {
+	for _, challenge := range []string{"http", "tls", "tls-h2", "tls-trusttunnel"} {
 		t.Run(challenge, func(t *testing.T) {
 			o := f.options(t)
 			o.DisableHTTPChallenge = challenge != "http"
@@ -313,6 +313,11 @@ func TestACMEReferenceSharedPorts(t *testing.T) {
 			if challenge == "tls-h2" {
 				in = testInbound(t, "vless")
 				in.Transport = Transport{Type: "http", Path: "/acme"}
+			}
+			if challenge == "tls-trusttunnel" {
+				in = testInbound(t, "trusttunnel")
+				in.Users = []User{{Username: "client", Password: "private"}}
+				in.ClientRandomAuthKey = trustTestRandomKey
 			}
 			in.TLS = TLSOptions{Enabled: true, CertificateProvider: "acme"}
 			inputs := []Inbound{in}
@@ -327,6 +332,7 @@ func TestACMEReferenceSharedPorts(t *testing.T) {
 			server := newTestRuntime(t, Config{Inbounds: inputs, CertificateProviders: []CertificateProviderOptions{o}, HTTPClients: []HTTPClientOptions{f.client}})
 			out := testOutbound(t, in, server.Address(in.Tag))
 			out.Transport = in.Transport
+			out.ClientRandomAuthKey = in.ClientRandomAuthKey
 			out.TLS = TLSOptions{Enabled: true, ServerName: "example.org", Certificate: []string{f.ca}}
 			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 			assertTCPTimeout(t, client, 30*time.Second)

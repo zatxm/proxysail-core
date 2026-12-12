@@ -60,7 +60,7 @@ func (c *kernelTLSHandshake) HandshakeContext(ctx context.Context) error {
 		stop := context.AfterFunc(ctx, func() { c.Conn.Close() })
 		defer stop()
 		var secure tlsSession
-		if c.options.browserEnabled() {
+		if c.options.browserEnabled() || !c.server && trustECHRandom(c.config) != nil {
 			secure, c.err = dialBrowserTLS(ctx, c.Conn, c.config, c.options, "")
 		} else {
 			secure, c.err = handoffTLS(ctx, c.Conn, c.config, c.server)

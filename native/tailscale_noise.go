@@ -15,7 +15,7 @@ import (
 	"sync"
 )
 
-const tailscaleCapability = 121
+const tailscaleCapability = 152
 
 // Tailscale's control channel uses Noise IK, not WireGuard's IKpsk2.
 type tsNoiseHandshake struct {

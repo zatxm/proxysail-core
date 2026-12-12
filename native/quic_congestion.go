@@ -21,6 +21,7 @@ type quicOptions struct {
 	bbr2                                    bool
 	bbr3                                    bool
 	disableLossCompensation                 bool
+	trustRandomKey                          []byte
 }
 
 func proxyQUICOptions(kind, algorithm string) quicOptions {

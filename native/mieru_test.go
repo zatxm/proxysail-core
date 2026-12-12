@@ -92,7 +92,9 @@ func TestMieruReference(t *testing.T) {
 						c = newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 					}
 					assertTCP(t, c)
-					assertUDPSizes(t, c, []int{1, 511, 4096, 14000})
+					assertUDPSizes(t, c, []int{0, 1, 511, 4096, 14000})
+					_, port, _ := net.SplitHostPort(masqueEcho(t, "udp", ":0"))
+					assertUDPAddress(t, c, []int{0, 1, 4096}, net.JoinHostPort("localhost", port))
 					assertUDPAddress(t, c, []int{1, 4096}, masqueEcho(t, "udp", "[::1]:0"))
 				})
 			}

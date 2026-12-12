@@ -236,7 +236,10 @@ func TestBrowserModernEntropy(t *testing.T) {
 			t.Fatal("Firefox hybrid/classical/P256 shares")
 		}
 	}
-	for name, want := range map[string]string{"Chrome": "chrome150", "Firefox": "firefox148", "Random": "random"} {
+	for name, want := range map[string]string{
+		"Chrome": "chrome155", "Firefox": "firefox148", "Random": "random",
+		"HelloChrome_155": "chrome155", "HelloFirefox_148": "firefox148", "HelloSafari_26_3": "safari26_3",
+	} {
 		options := TLSOptions{Enabled: true, UTLS: &BrowserTLSOptions{Enabled: true, Fingerprint: name}}
 		if err := options.validateBrowser(false); err != nil {
 			t.Fatal(err)

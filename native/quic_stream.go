@@ -334,6 +334,9 @@ func (c *quicConn) sendDatagramOwned(ctx context.Context, data []byte) error {
 	return c.do(ctx, op, nil).err
 }
 func (c *quicConn) ReceiveDatagram(ctx context.Context) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	select {
 	case b := <-c.datagrams:
 		return b, nil

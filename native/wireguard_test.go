@@ -150,6 +150,49 @@ func TestWireGuardNoiseAndReplay(t *testing.T) {
 		})
 	}
 }
+
+func TestWireGuardHybridNoise(t *testing.T) {
+	a, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	psk := make([]byte, 32)
+	rand.Read(psk)
+	s, err := wgInitiateHandshake(a, b.PublicKey().Bytes(), psk, 1|tsWGRetry, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.message) != wgHybridInitSize {
+		t.Fatal("incorrect IKhfs initiation size")
+	}
+	pub, _, ck, hash, kem, err := wgReadHandshakeInitiation(b, s.message, 1|tsWGRetry, true)
+	if err != nil || !bytes.Equal(pub, a.PublicKey().Bytes()) || kem == nil {
+		t.Fatalf("IKhfs initiation failed: %v", err)
+	}
+	if _, _, _, _, err := wgReadInitiationKind(b, s.message, 1|tsWGRetry); err == nil {
+		t.Fatal("classical handshake accepted a hybrid initiation")
+	}
+	reply, server, err := wgRespondHandshake(b, pub, psk, ck, hash, s.message, 2|tsWGRetry, kem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := s.responseKind(reply, 2|tsWGRetry)
+	if err != nil || !bytes.Equal(client.send, server.receive) || !bytes.Equal(client.receive, server.send) {
+		t.Fatalf("IKhfs key agreement failed: %v", err)
+	}
+	if _, err := s.responseKind(reply[:92], 2|tsWGRetry); err == nil {
+		t.Fatal("hybrid handshake accepted a classical response")
+	}
+	tampered := bytes.Clone(reply)
+	tampered[100] ^= 1
+	if _, err := s.responseKind(tampered, 2|tsWGRetry); err == nil {
+		t.Fatal("hybrid handshake accepted a tampered ciphertext")
+	}
+}
 func TestWireGuardIndependent(t *testing.T) {
 	serverKey, serverPub := wgTestKey(t)
 	clientKey, clientPub := wgTestKey(t)

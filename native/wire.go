@@ -44,7 +44,7 @@ func appendAddress(dst []byte, address string) ([]byte, error) {
 		return nil, err
 	}
 	port, err := strconv.ParseUint(portText, 10, 16)
-	if err != nil || port == 0 {
+	if err != nil || port == 0 && address != packetAddrDestination {
 		return nil, errors.New("destination port must be 1-65535")
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {

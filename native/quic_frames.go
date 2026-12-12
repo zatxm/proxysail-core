@@ -2,15 +2,50 @@ package native
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
 	"time"
 )
 
+const quicMaxACKRanges = 128
+
+type quicPeerCloseError struct {
+	code   uint64
+	reason string
+	clean  bool
+}
+
+func (e *quicPeerCloseError) Error() string {
+	if e.clean && e.reason == "" {
+		return net.ErrClosed.Error()
+	}
+	return fmt.Sprintf("QUIC peer closed: code %d %s", e.code, e.reason)
+}
+
+func (e *quicPeerCloseError) Unwrap() error {
+	if e.clean {
+		return net.ErrClosed
+	}
+	return nil
+}
+
+func quicCloseFrame(http3 bool, err error) []byte {
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, context.Canceled) {
+		if http3 {
+			return quicString(quicVar([]byte{29}, h3NoError), "")
+		}
+		return []byte{28, 0, 0, 0}
+	}
+	reason := err.Error()
+	return quicString([]byte{28, 1, 0}, reason[:min(len(reason), 128)])
+}
+
 func (s *quicSpace) record(pn uint64) bool {
-	if s.largest >= 0 && pn+4096 < uint64(s.largest) {
+	if pn < s.receiveFloor || s.largest >= 0 && pn+4096 < uint64(s.largest) {
 		return false
 	}
 	for _, r := range s.received {
@@ -30,14 +65,16 @@ func (s *quicSpace) record(pn uint64) bool {
 			out = append(out, r)
 		}
 	}
-	if len(out) > 128 {
-		out = out[:128]
+	if len(out) > quicMaxACKRanges {
+		out = out[:quicMaxACKRanges]
+		// Numbers no longer covered by ACK history must not be delivered a second time.
+		s.receiveFloor = out[len(out)-1].low
 	}
 	s.received = out
 	if int64(pn) > s.largest {
 		s.largest = int64(pn)
 	}
-	return true
+	return pn >= s.receiveFloor
 }
 func (s *quicSpace) ackFrame() []byte { return s.appendACKFrame(nil) }
 func (s *quicSpace) appendACKFrame(f []byte) []byte {
@@ -148,8 +185,19 @@ func (c *quicConn) handleFrames(level int, pn uint64, data []byte) error {
 				encryption = tls.QUICEncryptionLevelApplication
 			}
 			for data := buffer.peek(quicReceivePageSize); len(data) > 0; data = buffer.peek(quicReceivePageSize) {
+				n := len(data)
+				if level == 0 && len(c.trustRandomKey) != 0 {
+					data, err = c.verifyTrustRandomData(data)
+					if err != nil {
+						return err
+					}
+					if len(data) == 0 {
+						buffer.advance(n)
+						continue
+					}
+				}
 				err := c.tls.HandleData(encryption, data)
-				buffer.advance(len(data))
+				buffer.advance(n)
 				if err != nil {
 					return err
 				}
@@ -337,7 +385,7 @@ func (c *quicConn) handleFrames(level int, pn uint64, data []byte) error {
 			if err != nil {
 				return err
 			}
-			if existing, ok := c.peerCIDs[seq]; ok && (!bytes.Equal(existing.id, cid) || !bytes.Equal(existing.token[:], token)) {
+			if existing, ok := c.peerCIDs[seq]; ok && (!bytes.Equal(existing.id, cid) || existing.hasToken && !bytes.Equal(existing.token[:], token)) {
 				return errors.New("conflicting QUIC connection ID")
 			}
 			c.retirePrior = max(c.retirePrior, retire)
@@ -353,7 +401,7 @@ func (c *quicConn) handleFrames(level int, pn uint64, data []byte) error {
 			}
 			var reset [16]byte
 			copy(reset[:], token)
-			c.peerCIDs[seq] = quicPeerCID{id: append([]byte{}, cid...), token: reset}
+			c.peerCIDs[seq] = quicPeerCID{id: append([]byte{}, cid...), token: reset, hasToken: true}
 			if len(c.peerCIDs) > 2 {
 				return errors.New("QUIC active connection ID limit exceeded")
 			}
@@ -404,7 +452,7 @@ func (c *quicConn) handleFrames(level int, pn uint64, data []byte) error {
 			if err != nil {
 				return err
 			}
-			return fmt.Errorf("QUIC peer closed: code %d %s", code, reason)
+			return &quicPeerCloseError{code: code, reason: reason, clean: kind == 28 && code == 0 || kind == 29 && code == h3NoError && c.state.NegotiatedProtocol == "h3"}
 		case kind == 30:
 			if c.server {
 				return errors.New("client sent QUIC HANDSHAKE_DONE")

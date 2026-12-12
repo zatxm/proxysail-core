@@ -65,6 +65,9 @@ func udpCarrier(c net.Conn) addressedUDP {
 }
 
 func multiTargetUDP(o Outbound) bool {
+	if o.PacketEncoding == "stream" {
+		return true
+	}
 	switch o.Type {
 	case "socks", "shadowsocks", "shadowsocksr", "trojan", "hysteria", "hysteria2", "tuic", "sudoku":
 		return true

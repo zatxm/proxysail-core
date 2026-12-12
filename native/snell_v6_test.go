@@ -1,6 +1,7 @@
 package native
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net"
@@ -71,5 +72,52 @@ func TestSnellV6PingAndErrorReply(t *testing.T) {
 				t.Fatalf("expected a structured Snell rejection, got %v", err)
 			}
 		}
+	}
+}
+
+func TestSnellV6UDPStartsBeforeReply(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	deadline := time.Now().Add(time.Second)
+	client.SetDeadline(deadline)
+	server.SetDeadline(deadline)
+
+	errs := make(chan error, 1)
+	go func() {
+		peer := newSnellConn(server, snellV6TestPassword, "6", "", &replayWindow{})
+		var command [3]byte
+		if _, err := io.ReadFull(peer, command[:]); err != nil || command != [3]byte{1, 6, 0} {
+			errs <- fmt.Errorf("UDP tunnel command: %v, %w", command, err)
+			return
+		}
+		packet, err := peer.readRecord()
+		want := append([]byte{1, 0, 4, 127, 0, 0, 1, 0, 53}, []byte("first packet")...)
+		if err != nil || !bytes.Equal(packet, want) {
+			errs <- fmt.Errorf("first datagram: %x, %w", packet, err)
+			return
+		}
+		if err := writeAll(peer, []byte{0}); err != nil {
+			errs <- err
+			return
+		}
+		_, err = peer.write(append([]byte{4, 127, 0, 0, 1, 0, 53}, []byte("reply")...), true)
+		errs <- err
+	}()
+	stream := newSnellConn(client, snellV6TestPassword, "6", "", &replayWindow{})
+	conn, err := snellClientStream(stream, "127.0.0.1:53", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte("first packet")); err != nil {
+		t.Fatal(err)
+	}
+	var b [32]byte
+	n, err := conn.Read(b[:])
+	if err != nil || string(b[:n]) != "reply" {
+		t.Fatalf("first reply: %q, %v", b[:n], err)
+	}
+	if err := <-errs; err != nil {
+		t.Fatal(err)
 	}
 }

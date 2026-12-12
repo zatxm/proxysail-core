@@ -52,6 +52,9 @@ func validateTrustOptions(kind string, version int, tls TLSOptions) error {
 		return errors.New("TrustTunnel ALPN must include " + alpn)
 	}
 	if version == 3 {
+		if tls.realityEnabled() {
+			return errors.New("TrustTunnel Reality requires HTTP/2")
+		}
 		return tls.validateQUICVersion()
 	}
 	return nil

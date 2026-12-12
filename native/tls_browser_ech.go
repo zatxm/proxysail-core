@@ -48,6 +48,9 @@ func (h *stClientHello) initECH() error {
 		}
 		h.ech = &browserECH{config: c, sender: sender, enc: enc, outerRandom: make([]byte, 32)}
 		rand.Read(h.ech.outerRandom)
+		if auth := trustECHRandom(h.config); auth != nil {
+			return auth.stamp(h.ech.outerRandom, c.name)
+		}
 		return nil
 	}
 	return errors.New("browser ECH has no supported configuration")

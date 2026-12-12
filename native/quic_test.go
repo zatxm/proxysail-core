@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"io"
@@ -37,6 +38,82 @@ func testQUICListener(t *testing.T, options ...quicOptions) *quicEndpoint {
 	}
 	t.Cleanup(func() { listener.Close() })
 	return listener
+}
+
+func TestQUICAcknowledgmentHistoryStaysMonotonic(t *testing.T) {
+	s := quicSpace{largest: -1}
+	for i := range quicMaxACKRanges + 1 {
+		if !s.record(uint64(2 * i)) {
+			t.Fatalf("new packet %d ignored", 2*i)
+		}
+	}
+	if len(s.received) != quicMaxACKRanges {
+		t.Fatal("ACK range budget exceeded")
+	}
+	if s.record(0) || s.record(1) || s.record(256) {
+		t.Fatal("a packet below the retained history or already acknowledged was accepted")
+	}
+	if !s.record(255) || s.record(255) {
+		t.Fatal("an in-window reordered packet must be accepted exactly once")
+	}
+}
+
+func TestQUICCanceledDatagramReadPreservesQueue(t *testing.T) {
+	c := &quicConn{datagrams: make(chan []byte, 1)}
+	c.datagrams <- []byte("queued")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if b, err := c.ReceiveDatagram(ctx); b != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled read returned %q, %v", b, err)
+	}
+	if b, err := c.ReceiveDatagram(t.Context()); string(b) != "queued" || err != nil {
+		t.Fatalf("queued datagram was lost: %q, %v", b, err)
+	}
+}
+
+func TestQUICAcceptsStatelessResetForCurrentConnection(t *testing.T) {
+	cid := []byte("serverID")
+	token := make([]byte, 16)
+	rand.Read(token)
+	parameters := appendQUICBytes(quicParameters(cid, cid, nil, true), 2, token)
+	peer, err := parseQUICParameters(parameters, cid, cid, nil, false)
+	if err != nil || !peer.hasResetToken {
+		t.Fatalf("missing negotiated reset token: %v", err)
+	}
+	localPeer := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 443}
+	conn := &quicConn{
+		established: true, pathRemote: localPeer, packetRemote: localPeer,
+		peerCIDs: map[uint64]quicPeerCID{0: {id: cid, token: peer.resetToken, hasToken: true}},
+	}
+	prefix := make([]byte, 23)
+	rand.Read(prefix)
+	prefix[0] = (prefix[0] & 0x3f) | 0x40
+	packet := append(prefix, token...)
+	if err := conn.handleDatagram(packet); !errors.Is(err, errQUICStatelessReset) {
+		t.Fatalf("the authenticated peer's reset was ignored: %v", err)
+	}
+	conn.packetRemote = &net.UDPAddr{IP: localPeer.IP, Port: 444}
+	if conn.isStatelessReset(packet) {
+		t.Fatal("accepted a reset from a different address")
+	}
+	conn.packetRemote = localPeer
+	conn.peerCIDSeq = 1
+	if conn.isStatelessReset(packet) {
+		t.Fatal("accepted a reset for an unused connection ID")
+	}
+}
+
+func TestQUICNormalHTTP3Close(t *testing.T) {
+	conn := &quicConn{state: tls.ConnectionState{NegotiatedProtocol: "h3"}}
+	frame := quicCloseFrame(true, context.Canceled)
+	if len(frame) == 0 || frame[0] != 29 {
+		t.Fatal("normal HTTP/3 close must use the application close frame")
+	}
+	err := conn.handleFrames(2, 0, frame)
+	var closeError *quicPeerCloseError
+	if !errors.As(err, &closeError) || closeError.code != h3NoError || !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("unexpected close result: %v", err)
+	}
 }
 
 func TestQUICReceiveBurstBudget(t *testing.T) {
@@ -472,6 +549,28 @@ func TestQUICProxyReplacesSessionExpiredDuringSuspend(t *testing.T) {
 				t.Fatal("healthy replacement session was not reused", err)
 			}
 		})
+	}
+}
+
+func TestHysteria2ReusesUDPAddress(t *testing.T) {
+	session := newQUICProxySession(nil, "hysteria2")
+	packet := func(address string) []byte {
+		return append(quicString([]byte{0, 0, 0, 1, 0, 0, 0, 1}, address), 5)
+	}
+	for _, target := range []string{"example.com:53", "[::1]:53"} {
+		b := packet(target)
+		_, _, _, _, address, payload, err := session.decodePacket(b)
+		if address != target || !bytes.Equal(payload, []byte{5}) || err != nil {
+			t.Fatalf("decoded %q %v, %v", address, payload, err)
+		}
+		if allocs := testing.AllocsPerRun(100, func() {
+			_, _, _, _, address, _, err = session.decodePacket(b)
+		}); allocs != 0 {
+			t.Fatalf("repeated Hysteria2 destination allocated %.2f objects", allocs)
+		}
+		if address != target || err != nil {
+			t.Fatalf("repeated destination decoded %q, %v", address, err)
+		}
 	}
 }
 

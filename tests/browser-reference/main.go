@@ -24,6 +24,7 @@ func (*capture) SetWriteDeadline(time.Time) error { return nil }
 
 func main() {
 	profiles := map[string]tls.ClientHelloID{
+		"chrome155":  tls.HelloChrome_155,
 		"ios":        tls.HelloIOS_Auto,
 		"safari16_0": tls.HelloSafari_16_0,
 		"safari26_3": tls.HelloSafari_26_3,

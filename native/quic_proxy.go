@@ -37,6 +37,7 @@ type quicProxySession struct {
 	next            uint32
 	packetID        atomic.Uint32
 	fragments       map[uint64]*quicProxyFragments
+	lastHY2Address  string
 }
 type quicProxyFragments struct {
 	at      time.Time
@@ -704,14 +705,16 @@ func (s *quicProxySession) handlePacket(r *Runtime, in Inbound, b []byte, stream
 	return s.handlePacketFlows(r, in, s.flows, b, stream)
 }
 func (s *quicProxySession) handlePacketFlows(r *Runtime, in Inbound, flows *udpFlows, b []byte, stream bool) error {
+	s.mu.Lock()
 	id, pid, index, count, address, payload, e := s.decodePacket(b)
 	if e != nil {
+		s.mu.Unlock()
 		return e
 	}
 	if count == 0 {
+		s.mu.Unlock()
 		return nil
 	}
-	s.mu.Lock()
 	if count > 1 {
 		key := uint64(id)<<16 | uint64(pid)
 		now := time.Now()
@@ -787,6 +790,8 @@ func (s *quicProxySession) handlePacketFlows(r *Runtime, in Inbound, flows *udpF
 	q := request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: "udp", inbound: in.Tag, source: s.conn.remote.String(), address: address}
 	return flows.send(strconv.FormatUint(uint64(id), 10)+"/"+address, q, payload, func(data []byte, source string) error { return s.sendPacket(id, source, data, stream) })
 }
+
+// decodePacket is called with s.mu held to reuse the last Hysteria2 address.
 func (s *quicProxySession) decodePacket(b []byte) (id uint32, pid uint16, index, count byte, address string, payload []byte, err error) {
 	if s.kind == "hysteria" {
 		return decodeHY1Packet(b)
@@ -803,8 +808,15 @@ func (s *quicProxySession) decodePacket(b []byte) (id uint32, pid uint16, index,
 		pid = quicU16(b[4:])
 		index, count = b[6], b[7]
 		q := quicReader(b[8:])
-		address, err = q.text(512)
-		payload = q
+		raw, e := q.textBytes(512)
+		if e != nil {
+			err = e
+			return
+		}
+		if string(raw) != s.lastHY2Address {
+			s.lastHY2Address = string(raw)
+		}
+		address, payload = s.lastHY2Address, q
 		return
 	}
 	if len(b) < 2 || b[0] != 5 {
@@ -853,7 +865,10 @@ func (s *quicProxySession) sendPacket(id uint32, address string, payload []byte,
 		chunk = 65507
 	}
 	count := max(1, (len(payload)+chunk-1)/chunk)
-	pid := uint16(s.packetID.Add(1))
+	var pid uint16
+	if count > 1 || s.kind != "hysteria2" {
+		pid = uint16(s.packetID.Add(1))
+	}
 	for i := 0; i < count; i++ {
 		start, end := i*chunk, min(len(payload), (i+1)*chunk)
 		var b []byte

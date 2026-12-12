@@ -3,7 +3,7 @@ module proxysail-test/mieru-reference
 go 1.27.3
 
 require (
-	github.com/enfein/mieru/v3 v3.38.0
+	github.com/enfein/mieru/v3 v3.40.0
 	google.golang.org/protobuf v1.34.2
 )
 

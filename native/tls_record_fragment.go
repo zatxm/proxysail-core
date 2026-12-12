@@ -10,7 +10,7 @@ import (
 )
 
 func clientTLS(conn net.Conn, config *tls.Config, options TLSOptions) tlsConnection {
-	if options.browserEnabled() {
+	if options.browserEnabled() || trustECHRandom(config) != nil {
 		return &kernelTLSHandshake{Conn: conn, config: config, options: options}
 	}
 	conn, config = clientTLSConnection(conn, config, options)

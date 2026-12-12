@@ -113,6 +113,10 @@ type Inbound struct {
 	MasqueOptions
 	OpenConnectOptions
 	QUICReceiveWindows
+	TrustTunnelOptions
+	vlessEncryption   *vlessPlusOptions
+	Decryption        string                    `json:"decryption,omitempty"`
+	PacketEncoding    string                    `json:"packet_encoding,omitempty"`
 	CongestionControl string                    `json:"congestion_control,omitempty"`
 	BBRProfile        string                    `json:"bbr_profile,omitempty"`
 	Bind              bool                      `json:"bind,omitempty"`
@@ -194,6 +198,10 @@ type Outbound struct {
 	MasqueOptions
 	OpenConnectOptions
 	QUICReceiveWindows
+	TrustTunnelOptions
+	vlessEncryption     *vlessPlusOptions
+	Encryption          string                    `json:"encryption,omitempty"`
+	PacketEncoding      string                    `json:"packet_encoding,omitempty"`
 	CongestionControl   string                    `json:"congestion_control,omitempty"`
 	BBRProfile          string                    `json:"bbr_profile,omitempty"`
 	QUIC                bool                      `json:"quic,omitempty"`
@@ -238,6 +246,7 @@ type Outbound struct {
 	IdleSessionTimeout       string           `json:"idle_session_timeout,omitempty"`
 	IdleSessionCheckInterval string           `json:"idle_session_check_interval,omitempty"`
 	MinIdleSession           *int             `json:"min_idle_session,omitempty"`
+	DisableSessionReuse      bool             `json:"disable_session_reuse,omitempty"`
 	TLS                      TLSOptions       `json:"tls,omitempty"`
 	Transport                Transport        `json:"transport,omitzero"`
 	Detour                   string           `json:"detour,omitempty"`
@@ -542,7 +551,7 @@ func (c Config) validate() error {
 				}
 				break
 			}
-			if o.Server == "" || o.ServerPort == 0 && len(o.ServerPorts) == 0 {
+			if o.Transport.Type != "xdrive" && (o.Server == "" || o.ServerPort == 0 && len(o.ServerPorts) == 0) {
 				return fmt.Errorf("outbound %q requires server and server_port (1-65535)", o.Tag)
 			}
 		default:
@@ -563,6 +572,20 @@ func (c Config) validate() error {
 		}
 		if err := validateTrustOptions(o.Type, o.HTTPVersion, o.TLS); err != nil {
 			return err
+		}
+		if err := o.TrustTunnelOptions.validate(o.Type, o.Server, o.TLS); err != nil {
+			return err
+		}
+		if err := validatePacketAddr(o.PacketEncoding, o.Type, false); err != nil {
+			return err
+		}
+		encryption, err := compileVLESSPlus(o.Encryption, o.Type, o.Transport, false)
+		if err != nil {
+			return err
+		}
+		c.Outbounds[index].vlessEncryption = encryption
+		if o.Flow != "" && o.Transport.Type == "xdrive" {
+			return errors.New("XDRIVE cannot carry VLESS Vision")
 		}
 		if (o.Type == "trusttunnel" || o.Type == "naive" || o.Type == "masque" && (o.Username != "" || o.Password != "")) && (o.Username == "" || o.Password == "" || len(o.Username) > 255 || len(o.Password) > 255 || strings.Contains(o.Username, ":")) {
 			return errors.New("TrustTunnel requires username (without colon) and password")
@@ -646,6 +669,9 @@ func (c Config) validate() error {
 		}
 		if err := o.Multiplex.validate(o.Type, false); err != nil {
 			return fmt.Errorf("outbound %q: %w", o.Tag, err)
+		}
+		if o.DisableSessionReuse && o.Type != "anytls" {
+			return errors.New("disable_session_reuse requires AnyTLS")
 		}
 		if o.Type == "snell" && (o.IdleSessionCheckInterval != "" || o.MinIdleSession != nil) {
 			return errors.New("Snell pool uses idle_session_timeout; AnyTLS idle-session settings are not supported")
@@ -1021,6 +1047,20 @@ func (c Config) validate() error {
 		}
 		if err := validateTrustOptions(in.Type, in.HTTPVersion, in.TLS); err != nil {
 			return err
+		}
+		if err := in.TrustTunnelOptions.validate(in.Type, "", in.TLS); err != nil {
+			return err
+		}
+		if err := validatePacketAddr(in.PacketEncoding, in.Type, true); err != nil {
+			return err
+		}
+		encryption, err := compileVLESSPlus(in.Decryption, in.Type, in.Transport, true)
+		if err != nil {
+			return err
+		}
+		c.Inbounds[index].vlessEncryption = encryption
+		if in.Transport.Type == "xdrive" && hasVision(in) {
+			return errors.New("XDRIVE cannot carry VLESS Vision")
 		}
 		if in.Listen != "" {
 			if _, err := netip.ParseAddr(in.Listen); err != nil {

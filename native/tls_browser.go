@@ -29,13 +29,15 @@ func (o TLSOptions) browserEnabled() bool { return o.UTLS != nil && o.UTLS.Enabl
 func canonicalBrowserProfile(name string) string {
 	name = strings.ToLower(name)
 	switch name {
-	case "chrome":
-		return "chrome150"
-	case "firefox":
+	case "chrome", "hellochrome_auto", "hellochrome_155":
+		return "chrome155"
+	case "firefox", "hellofirefox_auto", "hellofirefox_148":
 		return "firefox148"
-	case "ios":
+	case "ios", "helloios_auto":
 		// HelloIOS_Auto and our Safari15_3 send the same ClientHello profile.
 		return "safari15_3"
+	case "safari", "hellosafari_26_3", "hellosafari_auto":
+		return "safari26_3"
 	default:
 		return name
 	}
@@ -131,7 +133,7 @@ func browserWords(values ...uint16) []byte {
 func browserSignatures(profile string) []uint16 {
 	if strings.HasPrefix(profile, "chrome") {
 		v := []uint16{0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601}
-		if profile == "chrome150" {
+		if profile == "chrome150" || profile == "chrome155" {
 			v = append([]uint16{0x0904, 0x0905, 0x0906}, v...)
 		}
 		return v

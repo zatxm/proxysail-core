@@ -449,6 +449,17 @@ func TestTailscaleOfficial(t *testing.T) {
 					conn.Close()
 				}
 			}
+			if os.Getenv("PROXYSAIL_TEST_TAILSCALE_HYBRID") == "1" {
+				c.mu.Lock()
+				var hybrid bool
+				for _, peer := range c.peers {
+					hybrid = hybrid || peer.wg.tsHybrid
+				}
+				c.mu.Unlock()
+				if !hybrid {
+					t.Fatal("new reference did not negotiate hybrid WireGuard")
+				}
+			}
 			if !force {
 				deadline := time.Now().Add(5 * time.Second)
 				for {

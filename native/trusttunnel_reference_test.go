@@ -46,16 +46,19 @@ func trustReferenceFile(t *testing.T, dir, name, content string) string {
 }
 func TestTrustTunnelOfficialReference(t *testing.T) {
 	for _, version := range []int{2, 3} {
-		for _, direction := range []string{"client", "server"} {
-			t.Run(fmt.Sprintf("http%d/%s", version, direction), func(t *testing.T) {
+		for _, mode := range []string{"client", "server", "client-key", "server-key"} {
+			t.Run(fmt.Sprintf("http%d/%s", version, mode), func(t *testing.T) {
 				f := newMutualTLSFixture(t)
 				dir := t.TempDir()
 				serverTLS := f.server()
 				serverTLS.ClientAuthentication = ""
 				serverTLS.ClientCertificate = nil
 				in := Inbound{Type: "trusttunnel", Tag: "server", Listen: "127.0.0.1", HTTPVersion: version, TLS: serverTLS, Users: []User{{Username: "client", Password: "private"}}}
+				if strings.HasSuffix(mode, "-key") {
+					in.ClientRandomAuthKey = trustTestRandomKey
+				}
 				var client *Runtime
-				if direction == "client" {
+				if strings.HasPrefix(mode, "client") {
 					in.ListenPort = unusedPort(t)
 					startTrustEndpoint(t, f, in, false)
 					out := testOutbound(t, in, portAddress(in.Listen, in.ListenPort))
@@ -63,11 +66,12 @@ func TestTrustTunnelOfficialReference(t *testing.T) {
 					out.TLS.ClientCertificate = nil
 					out.TLS.ClientKey = nil
 					out.HTTPVersion = version
+					out.ClientRandomAuthKey = in.ClientRandomAuthKey
 					client = newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 				} else {
 					server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
 					address := portAddress("127.0.0.1", unusedPort(t))
-					config := trustReferenceFile(t, dir, "client.toml", fmt.Sprintf("loglevel = \"debug\"\nvpn_mode = \"general\"\nkillswitch_enabled = true\npost_quantum_group_enabled = false\nexclusions = []\n[endpoint]\nhostname = \"example.com\"\naddresses = [%q]\nusername = \"client\"\npassword = \"private\"\nskip_verification = false\ncertificate = '''%s'''\nupstream_protocol = \"http%d\"\ntls_profile = \"default\"\nhas_ipv6 = true\ndns_upstreams = [\"1.1.1.1\"]\n[listener.socks]\naddress = %q\n", server.Address("server"), f.ca, version, address))
+					config := trustReferenceFile(t, dir, "client.toml", fmt.Sprintf("loglevel = \"debug\"\nvpn_mode = \"general\"\nkillswitch_enabled = true\npost_quantum_group_enabled = false\nexclusions = []\n[endpoint]\nhostname = \"example.com\"\naddresses = [%q]\nusername = \"client\"\npassword = \"private\"\nclient_random_auth_key = %q\nskip_verification = false\ncertificate = '''%s'''\nupstream_protocol = \"http%d\"\ntls_profile = \"default\"\nhas_ipv6 = true\ndns_upstreams = [\"1.1.1.1\"]\n[listener.socks]\naddress = %q\n", server.Address("server"), in.ClientRandomAuthKey, f.ca, version, address))
 					startTrustReference(t, "PROXYSAIL_TEST_TRUST_CLIENT", "-c", config)
 					waitPort(t, address)
 					out := testOutbound(t, Inbound{Type: "socks"}, address)
@@ -76,7 +80,7 @@ func TestTrustTunnelOfficialReference(t *testing.T) {
 				}
 				assertTCP(t, client)
 				assertUDPSizes(t, client, []int{1, 511, 4096})
-				if direction == "client" {
+				if strings.HasPrefix(mode, "client") {
 					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 					defer cancel()
 					check, e := client.trustClients["proxy"].connect(ctx, "_check")
@@ -120,7 +124,12 @@ func startTrustEndpoint(t *testing.T, f mutualTLSFixture, in Inbound, icmp bool)
 	kp := trustReferenceFile(t, dir, "key.pem", f.serverKey)
 	credentials := trustReferenceFile(t, dir, "credentials.toml", "[[client]]\nusername = \"client\"\npassword = \"private\"\n")
 	hosts := trustReferenceFile(t, dir, "hosts.toml", fmt.Sprintf("[[main_hosts]]\nhostname = \"example.com\"\ncert_chain_path = %q\nprivate_key_path = %q\n", cp, kp))
-	text := fmt.Sprintf("listen_address = %q\nallow_private_network_connections = true\nipv6_available = true\ncredentials_file = %q\n[listen_protocols.http2]\n[listen_protocols.quic]\n", portAddress(in.Listen, in.ListenPort), credentials)
+	text := fmt.Sprintf("listen_address = %q\nallow_private_network_connections = true\nipv6_available = true\ncredentials_file = %q\n", portAddress(in.Listen, in.ListenPort), credentials)
+	if in.ClientRandomAuthKey != "" {
+		rules := trustReferenceFile(t, dir, "rules.toml", fmt.Sprintf("[[rule]]\nclient_random_auth_key = %q\naction = \"allow\"\n[[rule]]\naction = \"deny\"\n", in.ClientRandomAuthKey))
+		text += fmt.Sprintf("rules_file = %q\n", rules)
+	}
+	text += "[listen_protocols.http2]\n[listen_protocols.quic]\n"
 	if icmp {
 		text += "[icmp]\ninterface_name = \"lo\"\n"
 	}

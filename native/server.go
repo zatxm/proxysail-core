@@ -85,7 +85,7 @@ func (r *Runtime) serve(in Inbound, raw net.Conn) error {
 func (r *Runtime) serveProtocol(in Inbound, conn net.Conn, source string) error {
 	reader := bufio.NewReaderSize(conn, 4096)
 	c := &bufferedConn{Conn: conn, reader: reader}
-	if in.Transport.Type != "" && in.Transport.Type != "quic" && in.Transport.Type != "xhttp" && !in.Transport.usesHTTP2(in.TLS.Enabled) {
+	if in.Transport.Type != "" && in.Transport.Type != "quic" && in.Transport.Type != "xhttp" && in.Transport.Type != "xdrive" && !in.Transport.usesHTTP2(in.TLS.Enabled) {
 		transport := in.Transport
 		// Brook upgrades with the WebSocket handshake, then carries encrypted
 		// records directly instead of RFC6455 data frames.
@@ -97,6 +97,14 @@ func (r *Runtime) serveProtocol(in Inbound, conn net.Conn, source string) error 
 		}
 		reader = bufio.NewReader(wrapped)
 		c = &bufferedConn{Conn: wrapped, reader: reader}
+	}
+	if in.vlessEncryption != nil {
+		secured, err := vlessPlusServer(c, in.vlessEncryption)
+		if err != nil {
+			return err
+		}
+		reader = bufio.NewReaderSize(secured, 4096)
+		c = &bufferedConn{Conn: secured, reader: reader}
 	}
 	kind := in.Type
 	if kind == "mixed" {

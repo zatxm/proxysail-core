@@ -449,9 +449,9 @@ func (c *tailscaleClient) receiveRelay(b []byte, remote netip.AddrPort) bool {
 			if len(payload) < 8 {
 				return true
 			}
-			kind := binary.LittleEndian.Uint32(payload)
+			kind := binary.LittleEndian.Uint32(payload) &^ tsWGRetry
 			if kind == 1 {
-				pub, _, _, _, e := wgReadInitiationKind(c.nodeKey, payload, 1)
+				pub, e := tsInitiationKey(c.nodeKey, payload)
 				if e != nil || !bytes.Equal(pub, path.peer.public) {
 					return true
 				}

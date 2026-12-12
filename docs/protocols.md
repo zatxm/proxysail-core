@@ -32,6 +32,35 @@
 
 SOCKS5、HTTP/HTTPS及Mixed入站可提供本地代理；AnyTLS等其他类型和可用算法由`proxysail-core protocols`列出。
 
+## AnyTLS
+
+默认复用TLS连接。需要每条代理流独占一条TLS连接时，在AnyTLS出站设置 `"disable_session_reuse": true`。连接关闭后会释放对应的TLS会话，此时无需调整空闲会话设置。
+
+## TrustTunnel
+
+HTTP/2 和 HTTP/3 均可额外开启 TLS 握手认证。在出站和入站填入同一个十六进制 `client_random_auth_key`，并继续设置用户名和密码。出站连接 IP 地址时，在 `tls.server_name` 填写服务端证书对应的域名。HTTP/2 可与 Reality 或 ECH 组合，HTTP/3 可与 ECH 组合。使用 ACME 证书时，只有正在进行的 TLS-ALPN-01 挑战可在同一端口进行独立验证。
+
+## 流式 PacketAddr
+
+在入站和出站设置 `"packet_encoding": "stream"`，即可让 VMess、VLESS、Trojan、Shadowsocks 或 SOCKS 通过一条流发送多个目的地址的 UDP 数据包。Mixed 入站也支持这项设置。启用前请确认对端支持 V2Fly 的流式 PacketAddr。
+
+## VLESS XDRIVE
+
+在入站和出站的 `transport` 中填写 `"type": "xdrive"`，并用 `xdrive` 指定双方可读写的同一存储位置。
+
+| `service` | `remote_folder` | 其他设置 |
+| --- | --- | --- |
+| `local`（默认） | 共享目录路径 | 双方需能访问该目录 |
+| `s3` | 对象前缀 | `s3` 中填写 `endpoint` 和 `bucket`，按需填写 `region` 及 `path_style`。在 `secrets` 中依次填入访问密钥 ID、秘密访问密钥及可选的会话令牌 |
+| `google-drive` | Google Drive 共享目录 ID | 在 `secrets` 中依次填入 OAuth 客户端 ID、客户端密钥和刷新令牌 |
+| `template` | 存储目录 | `template` 中设置 `put`、`get`、`list` 和 `delete` 的 HTTP 请求 |
+
+可用 `xray vlessenc` 生成 VLESS 加密密钥，分别填写出站 `encryption` 和入站 `decryption`。默认使用完整握手。出站选用 `0rtt`、入站配置非零票据有效期时，后续连接可以复用会话。可在密钥之前设置自定义填充，并按双方一致的顺序配置多个 X25519 或 ML-KEM-768 密钥。使用 Xray 作为客户端时同时启用 Mux。凭据应保存在受保护的配置文件中。
+
+## Tailscale
+
+同样支持混合握手的节点会自动使用 X25519 和 ML-KEM-768。其他节点继续使用常规 WireGuard 握手。
+
 ## Snell v6
 
 入站和出站均使用 `"type": "snell"` 和 `"version": "6"`。`password` 对应 Snell 服务端的 PSK，长度为 12–255 字节。客户端和服务端的 `mode` 必须一致。
@@ -49,6 +78,8 @@ v6 支持 TCP 和 UDP over TCP。出站可通过 `"multiplex": {"enabled": true}
 - [XHTTP](../examples/independent-xhttp-advanced-client.json)、[mKCP](../examples/independent-mkcp-client.json)和[通用连接复用](../examples/independent-multiplex-client.json)。
 - [Reality](../examples/independent-reality-client.json)、[ECH](../examples/independent-ech-client.json)和[客户端证书](../examples/independent-mtls-client.json)。
 - Shadowsocks插件：[混淆](../examples/independent-ss-obfs-client.json)、[v2ray-plugin](../examples/independent-ss-v2ray-ws-client.json)、[KCPTUN](../examples/independent-kcptun-v1-client.json)、[Cloak](../examples/independent-cloak-client.json)、[GOST](../examples/independent-ss-gost-client.json)、[ShadowTLS](../examples/independent-ss-shadowtls-client.json)。
+
+TLS 指纹 `chrome` 默认使用 Chrome 155，也可以按需指定 `chrome150` 或 `chrome155`。
 
 附加设置必须与服务端支持的传输、插件和版本一致。旧算法仅用于连接现有旧节点，新部署优先使用现代AEAD算法及经过验证的TLS配置。
 

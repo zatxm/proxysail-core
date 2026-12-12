@@ -7,6 +7,12 @@ import (
 
 func vlessClient(conn net.Conn, o Outbound, network, address string) (net.Conn, error) {
 	var err error
+	if o.vlessEncryption != nil {
+		conn, err = vlessPlusClient(conn, o.vlessEncryption)
+		if err != nil {
+			return nil, err
+		}
+	}
 	id, _ := parseUUID(o.UUID)
 	header := append([]byte{0}, id[:]...)
 	command := byte(1)

@@ -3,6 +3,7 @@ package native
 import (
 	"bytes"
 	"context"
+	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -73,6 +74,7 @@ func (c *tailscaleClient) peer(n tsNode) (*tsPeer, error) {
 	if e != nil {
 		return nil, e
 	}
+	wg.tsHybrid = current.hybridHandshakes()
 	p := &tsPeer{c: c, id: n.ID, key: n.Key, disco: n.DiscoKey, public: pub, wg: wg, probes: map[[12]byte]time.Time{}, pathChanged: make(chan struct{}, 1)}
 	p.addr = streamAddr("tailscale:" + strconv.FormatInt(n.ID, 10))
 	wg.remote = p.addr
@@ -175,7 +177,8 @@ func (p *tsPeer) send(b []byte) error {
 	if n.Expired || !n.KeyExpiry.IsZero() && time.Now().After(n.KeyExpiry) {
 		return errors.New("Tailscale peer key expired")
 	}
-	if !p.c.o.ForceDERP {
+	retrying := len(b) >= 4 && binary.LittleEndian.Uint32(b)&tsWGRetry != 0
+	if !p.c.o.ForceDERP && (!retrying || n.derp() == 0) {
 		p.mu.Lock()
 		direct, at := p.direct, p.directAt
 		p.mu.Unlock()
@@ -296,9 +299,9 @@ func (c *tailscaleClient) receiveWG(b []byte, remote netip.AddrPort) {
 	if len(b) < 8 {
 		return
 	}
-	kind := binary.LittleEndian.Uint32(b)
+	kind := binary.LittleEndian.Uint32(b) &^ tsWGRetry
 	if kind == 1 {
-		pub, _, _, _, e := wgReadInitiationKind(c.nodeKey, b, 1)
+		pub, e := tsInitiationKey(c.nodeKey, b)
 		if e != nil {
 			return
 		}
@@ -328,6 +331,16 @@ func (c *tailscaleClient) receiveWG(b []byte, remote netip.AddrPort) {
 	if p != nil {
 		p.wg.handle(b, p.addr)
 	}
+}
+
+func tsInitiationKey(private *ecdh.PrivateKey, packet []byte) ([]byte, error) {
+	hybrid := len(packet) == wgHybridInitSize
+	kind := uint32(1)
+	if hybrid {
+		kind |= binary.LittleEndian.Uint32(packet) & tsWGRetry
+	}
+	public, _, _, _, _, err := wgReadHandshakeInitiation(private, packet, kind, hybrid)
+	return public, err
 }
 
 func (c *tailscaleClient) receiveDERP(region int, public, b []byte) {

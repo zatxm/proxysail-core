@@ -552,7 +552,7 @@ func (c *tailscaleClient) applyMap(raw []byte) error {
 	}
 	for key, p := range c.peers {
 		n, ok := c.nodes[p.id]
-		if filterChanged || addressesChanged || c.self.Expired || c.self.lockInvalid || !ok || n.restricted() || n.Key != key || n.DiscoKey != p.disco || n.Expired || !n.KeyExpiry.IsZero() && time.Now().After(n.KeyExpiry) {
+		if filterChanged || addressesChanged || c.self.Expired || c.self.lockInvalid || !ok || n.restricted() || n.Key != key || n.DiscoKey != p.disco || n.Expired || !n.KeyExpiry.IsZero() && time.Now().After(n.KeyExpiry) || n.hybridHandshakes() != p.wg.tsHybrid {
 			delete(c.peers, key)
 			for _, index := range p.indices {
 				delete(c.indices, index)

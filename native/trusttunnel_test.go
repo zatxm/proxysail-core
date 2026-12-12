@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
@@ -44,6 +45,40 @@ func TestTrustTunnelIndependent(t *testing.T) {
 				t.Fatal(e)
 			}
 			check.Close()
+		})
+	}
+}
+
+const trustTestRandomKey = "aabbccddeeff00112233445566778899"
+
+func TestTrustTunnelClientRandomAuthentication(t *testing.T) {
+	wire, _ := hex.DecodeString("112233445566778899001122334455669591807266c901dfe8c73c3040b1bd82")
+	key, _ := hex.DecodeString(trustTestRandomKey)
+	var proof [16]byte
+	if err := trustRandomProof(proof[:], key, wire[:16], "abcd"); err != nil || !bytes.Equal(proof[:], wire[16:]) {
+		t.Fatalf("official client random proof mismatch: %v", err)
+	}
+	for _, version := range []int{2, 3} {
+		t.Run(fmt.Sprint(version), func(t *testing.T) {
+			in := Inbound{Type: "trusttunnel", Tag: "server", Listen: "127.0.0.1", HTTPVersion: version, TLS: certificate(t), Users: []User{{Username: "client", Password: "private"}}, TrustTunnelOptions: TrustTunnelOptions{ClientRandomAuthKey: trustTestRandomKey}}
+			server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
+			out := testOutbound(t, in, server.Address(in.Tag))
+			out.HTTPVersion = version
+			out.ClientRandomAuthKey = trustTestRandomKey
+			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
+			assertTCP(t, client)
+			assertUDP(t, client)
+			for _, wrong := range []string{"", "0000"} {
+				out.ClientRandomAuthKey = wrong
+				bad := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
+				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+				conn, err := bad.trustClients["proxy"].connect(ctx, "_check")
+				cancel()
+				if err == nil {
+					conn.Close()
+					t.Fatal("TrustTunnel accepted an invalid TLS client random proof")
+				}
+			}
 		})
 	}
 }
@@ -383,5 +418,53 @@ func TestTrustTunnelICMPPolicy(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestTrustTunnelRandomTLSCombinations(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		version int
+		browser bool
+	}{{"ECH-H2", 2, false}, {"ECH-Chrome-H2", 2, true}, {"ECH-H3", 3, false}, {"Reality-H2", 2, false}} {
+		t.Run(test.name, func(t *testing.T) {
+			var serverTLS, clientTLS TLSOptions
+			if test.name == "Reality-H2" {
+				serverTLS, clientTLS = realityFixture(t)
+			} else {
+				f := newMutualTLSFixture(t)
+				config, key := testECHPair(t)
+				serverTLS, clientTLS = testECHServer(t, f, key), testECHClient(f, config)
+				if test.browser {
+					clientTLS.UTLS = &BrowserTLSOptions{Enabled: true, Fingerprint: "chrome155"}
+				}
+			}
+			in := Inbound{
+				Type: "trusttunnel", Tag: "server", Listen: "127.0.0.1", HTTPVersion: test.version,
+				TLS: serverTLS, Users: []User{{Username: "client", Password: "private"}},
+				TrustTunnelOptions: TrustTunnelOptions{ClientRandomAuthKey: trustTestRandomKey},
+			}
+			var server *Runtime
+			cfg := Config{Inbounds: []Inbound{in}}
+			if serverTLS.ECH != nil {
+				server = newECHRuntime(t, cfg, in.Tag)
+			} else {
+				server = newTestRuntime(t, cfg)
+			}
+			out := testOutbound(t, in, server.Address(in.Tag))
+			out.TLS, out.HTTPVersion, out.ClientRandomAuthKey = clientTLS, test.version, trustTestRandomKey
+			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
+			assertTCP(t, client)
+			assertUDP(t, client)
+			out.ClientRandomAuthKey = "1111"
+			bad := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			c, err := bad.trustClients["proxy"].connect(ctx, "_check")
+			if err == nil {
+				c.Close()
+				t.Fatal("bad TrustTunnel proof accepted")
+			}
+		})
 	}
 }

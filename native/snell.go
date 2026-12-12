@@ -337,8 +337,10 @@ func snellClientStream(stream *snellConn, address string, udp bool) (net.Conn, e
 	if stream.version < 3 {
 		return nil, errors.New("Snell UDP requires version 3 or later")
 	}
-	if err := reply.response(); err != nil {
-		return nil, err
+	if stream.v6 == nil {
+		if err := reply.response(); err != nil {
+			return nil, err
+		}
 	}
 	return &snellPacketConn{snellReplyConn: reply, address: address}, nil
 }
@@ -381,6 +383,9 @@ func (c *snellPacketConn) Read(b []byte) (int, error) {
 func (c *snellPacketConn) readPacket(b []byte) (int, string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := c.response(); err != nil {
+		return 0, "", err
+	}
 	c.rmu.Lock()
 	defer c.rmu.Unlock()
 	frame, err := c.readRecord()

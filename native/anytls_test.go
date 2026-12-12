@@ -86,6 +86,60 @@ func TestAnyTLSReuseMultiplexAndIdleCleanup(t *testing.T) {
 	t.Fatal("idle session was not released")
 }
 
+func TestAnyTLSDisableSessionReuse(t *testing.T) {
+	in := testInbound(t, "anytls")
+	server := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
+	out := testOutbound(t, in, server.Address("server"))
+	out.DisableSessionReuse = true
+	client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
+	target := masqueEcho(t, "tcp", "127.0.0.1:0")
+	pool := client.anyClients[out.Tag]
+	var previous *anySession
+	for range 2 {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		conn, err := client.Dial(ctx, "tcp", target)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		pool.mu.Lock()
+		if n := len(pool.sessions); n != 1 {
+			pool.mu.Unlock()
+			t.Fatalf("expected one active dedicated session, got %d", n)
+		}
+		session := pool.sessions[0]
+		timedPool := pool.idleTimer != nil
+		pool.mu.Unlock()
+		if session == previous || timedPool {
+			t.Fatal("dedicated AnyTLS sessions must not enter the idle pool")
+		}
+		previous = session
+		conn.SetDeadline(time.Now().Add(time.Second))
+		if _, err := conn.Write([]byte("test")); err != nil {
+			t.Fatal(err)
+		}
+		var b [4]byte
+		if _, err := io.ReadFull(conn, b[:]); err != nil || string(b[:]) != "test" {
+			t.Fatalf("dedicated connection returned %q, %v", b[:], err)
+		}
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-session.done:
+		case <-time.After(time.Second):
+			t.Fatal("physical AnyTLS session remained open after stream close")
+		}
+		pool.mu.Lock()
+		n := len(pool.sessions)
+		pool.mu.Unlock()
+		if n != 0 {
+			t.Fatalf("closed AnyTLS session still tracked: %d", n)
+		}
+	}
+}
+
 func TestAnyTLSPaddingUpdateAndInvalidSettings(t *testing.T) {
 	for _, text := range []string{"stop=0\n0=1-2", "stop=1\n0=2-1", "stop=2\n0=c", "stop=2\n0=1-999999", "bad"} {
 		if _, err := parseAnyPadding(text); err == nil {

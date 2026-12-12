@@ -150,7 +150,7 @@ def main():
                 except subprocess.TimeoutExpired:
                     ref.kill()
                     ref.wait()
-        report = dict(binary_sha256=hashlib.sha256(BINARY.read_bytes()).hexdigest(), reference_sha256=hashlib.sha256(REFERENCE.read_bytes()).hexdigest(), reference_version='Tailscale1.104.4', scope='Linux loopback reference control/DERP and official userspace peer. RSS and CPU cover only the independent client process and all its children (none); separate official server fixture is excluded. Not GUI, TUN or WAN performance.', scenarios=scenarios)
+        report = dict(binary_sha256=hashlib.sha256(BINARY.read_bytes()).hexdigest(), reference_sha256=hashlib.sha256(REFERENCE.read_bytes()).hexdigest(), reference_version='Tailscale1.106.5', scope='Linux loopback reference control/DERP and official userspace peer. RSS and CPU cover only the independent client process and all its children (none); separate official server fixture is excluded. Not GUI, TUN or WAN performance.', scenarios=scenarios)
         out = ROOT / '.cache/tailscale-validation/resources.json'
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

@@ -578,6 +578,15 @@ func (r *Runtime) Start() error {
 			r.tunnels = append(r.tunnels, tunnel)
 			continue
 		}
+		if in.Transport.Type == "xdrive" {
+			listener, err := listenXDrive(r.ctx, in.Transport.XDrive)
+			if err != nil {
+				startErr = err
+				break
+			}
+			r.listeners[in.Tag] = listener
+			continue
+		}
 		host := in.Listen
 		if host == "" {
 			host = "127.0.0.1"
@@ -698,6 +707,7 @@ func (r *Runtime) Start() error {
 				options = in.connection.quic()
 			}
 			options = in.QUICReceiveWindows.apply(options)
+			options.trustRandomKey = in.trustRandomKey()
 			l, err := listenQUIC(r.ctx, packets, cfg, options)
 			if err != nil {
 				packets.Close()
@@ -723,7 +733,7 @@ func (r *Runtime) Start() error {
 			r.ocServers[in.Tag].dtls.suites, _ = in.dtlsCipherIDs()
 			r.ocServers[in.Tag].dtls.version13 = in.DTLSVersion == "1.3"
 		}
-		if (in.plugin == nil || in.plugin.kcp == nil && in.plugin.cloak == nil) && in.Transport.Type != "mkcp" && (in.Type == "shadowsocks" || in.Type == "shadowsocksr" || in.Type == "dns" || in.Type == "brook" && in.Transport.Type == "" || in.Type == "snell" && snellVersion(in.Version) == 5) {
+		if (in.plugin == nil || in.plugin.kcp == nil && in.plugin.cloak == nil) && in.Transport.Type != "mkcp" && in.Transport.Type != "xdrive" && (in.Type == "shadowsocks" || in.Type == "shadowsocksr" || in.Type == "dns" || in.Type == "brook" && in.Transport.Type == "" || in.Type == "snell" && snellVersion(in.Version) == 5) {
 			var packets net.PacketConn
 			listener, packets, err = bindPairedUDPWithOptions(r.ctx, listener, in.ListenPort == 0, in.ListenOptions)
 			if err != nil {
@@ -840,6 +850,13 @@ func (r *Runtime) Start() error {
 		r.workers.Add(1)
 		if in.Transport.Type == "xhttp" || in.Transport.usesHTTP2(in.TLS.Enabled) || in.Type == "trusttunnel" || in.Type == "naive" || in.Type == "masque" {
 			server := r.newHTTPServer(in)
+			if key := in.trustRandomKey(); len(key) > 0 && !in.TLS.realityEnabled() {
+				auth := &trustAuthListener{Listener: listener, key: key}
+				if in.TLS.CertificateProvider != "" {
+					auth.challenge = r.acme
+				}
+				listener = auth
+			}
 			if in.TLS.realityEnabled() {
 				listener = r.realityHTTPServer(in, server, listener)
 			}
@@ -1193,8 +1210,12 @@ var buffers = sync.Pool{New: func() any { return new([32 * 1024]byte) }}
 var relaySmallBuffers = sync.Pool{New: func() any { return new([2048]byte) }}
 
 func (r *Runtime) relay(a, b net.Conn) {
-	if target, ok := b.(*genericMuxTarget); ok {
-		if err := r.serveGenericMux(a, target.request, target.options); err != nil {
+	if target, ok := b.(*inboundStreamTarget); ok {
+		if target.request.address == packetAddrDestination {
+			if err := r.servePacketAddr(a, target.request); err != nil && !errors.Is(err, io.EOF) {
+				logDebug(r.logger, err, "PacketAddr: connection closed")
+			}
+		} else if err := r.serveGenericMux(a, target.request, target.options); err != nil {
 			logDebug(r.logger, err, "mux: connection closed")
 		}
 		return

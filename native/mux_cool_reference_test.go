@@ -14,6 +14,11 @@ func xrayMuxReference(t *testing.T, cfg map[string]any, port uint16) {
 	if binary == "" {
 		t.Skip("PROXYSAIL_TEST_XRAY required for external Mux.Cool interoperability")
 	}
+	streamProxyReference(t, binary, cfg, port)
+}
+
+func streamProxyReference(t *testing.T, binary string, cfg map[string]any, port uint16) {
+	t.Helper()
 	data, err := json.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)

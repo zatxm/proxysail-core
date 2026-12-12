@@ -64,15 +64,18 @@ func quicVar(b []byte, v uint64) []byte {
 }
 func quicString(b []byte, s string) []byte { return append(quicVar(b, uint64(len(s))), s...) }
 func (r *quicReader) text(limit int) (string, error) {
+	b, e := r.textBytes(limit)
+	return string(b), e
+}
+func (r *quicReader) textBytes(limit int) ([]byte, error) {
 	n, e := r.v()
 	if e != nil {
-		return "", e
+		return nil, e
 	}
 	if n > uint64(limit) {
-		return "", errors.New("QUIC string exceeds limit")
+		return nil, errors.New("QUIC string exceeds limit")
 	}
-	b, e := r.take(n)
-	return string(b), e
+	return r.take(n)
 }
 func quicLabel(h func() hash.Hash, secret []byte, label string, n int) []byte {
 	info := binary.BigEndian.AppendUint16(nil, uint16(n))
@@ -462,6 +465,8 @@ func quicConnectionParameters(cid, odcid, retryCID []byte, server bool, o quicOp
 }
 
 type quicPeerParams struct {
+	resetToken                                                      [16]byte
+	hasResetToken                                                   bool
 	maxUDPPayload                                                   uint64
 	maxData, bidiLocal, bidiRemote, uni, maxBi, maxUni, maxDatagram uint64
 	ackExponent                                                     uint
@@ -515,6 +520,8 @@ func parseQUICParameters(data, cid, odcid, retryCID []byte, server bool) (quicPe
 			if server || n != 16 {
 				return p, errors.New("invalid stateless reset token")
 			}
+			copy(p.resetToken[:], b)
+			p.hasResetToken = true
 		case 13:
 			if server {
 				return p, errors.New("client sent preferred address")

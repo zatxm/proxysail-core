@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -117,6 +118,7 @@ type wgClient struct {
 }
 type wgPeer struct {
 	reserved               [3]byte
+	tsHybrid               bool
 	obfs                   *wgObfuscation
 	ownsSource             func(netip.Addr) bool
 	lastInit, lastResponse []byte
@@ -259,7 +261,7 @@ func (p *wgPeer) ensure(ctx context.Context) error {
 		p.mu.Unlock()
 		return nil
 	}
-	s, e := wgInitiateKind(p.private, p.public, p.psk, p.header(1))
+	s, e := wgInitiateHandshake(p.private, p.public, p.psk, p.header(1), p.tsHybrid)
 	if e != nil {
 		p.mu.Unlock()
 		return e
@@ -287,14 +289,19 @@ func (p *wgPeer) ensure(ctx context.Context) error {
 		p.mu.Lock()
 		if attempt > 0 {
 			var next *wgHandshake
-			next, e = wgInitiateKind(p.private, p.public, p.psk, p.header(1))
+			kind := p.header(1)
+			if p.tsHybrid {
+				kind |= tsWGRetry
+			}
+			next, e = wgInitiateHandshake(p.private, p.public, p.psk, kind, p.tsHybrid)
 			if e != nil {
 				p.mu.Unlock()
 				return e
 			}
 			if len(s.retryCookie) > 0 {
 				next.retryCookie = s.retryCookie
-				copy(next.message[132:], blake2s(next.message[:132], next.retryCookie, 16))
+				end := len(next.message) - 16
+				copy(next.message[end:], blake2s(next.message[:end], next.retryCookie, 16))
 			}
 			s = next
 			p.handshake = s
@@ -348,6 +355,9 @@ func (p *wgPeer) updateIndicesLocked() error {
 	return p.indexChanged(current, previous, pending)
 }
 func (p *wgPeer) respond(init []byte, remote net.Addr, stamp, ck, h []byte) {
+	p.respondHandshake(init, remote, stamp, ck, h, nil)
+}
+func (p *wgPeer) respondHandshake(init []byte, remote net.Addr, stamp, ck, h []byte, kem *mlkem.EncapsulationKey768) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if bytes.Equal(init, p.lastInit) && len(p.lastResponse) > 0 {
@@ -357,7 +367,11 @@ func (p *wgPeer) respond(init []byte, remote net.Addr, stamp, ck, h []byte) {
 	if wgEqualTimestamp(stamp, p.lastStamp) {
 		return
 	}
-	response, t, e := wgRespondKind(p.private, p.public, p.psk, ck, h, init, p.header(2))
+	kind := p.header(2)
+	if kem != nil {
+		kind |= binary.LittleEndian.Uint32(init) & tsWGRetry
+	}
+	response, t, e := wgRespondHandshake(p.private, p.public, p.psk, ck, h, init, kind, kem)
 	if e != nil {
 		return
 	}
@@ -377,6 +391,9 @@ func (p *wgPeer) respond(init []byte, remote net.Addr, stamp, ck, h []byte) {
 }
 func (p *wgPeer) handle(b []byte, remote net.Addr) {
 	b, kind := p.obfs.decode(b)
+	if p.tsHybrid && (kind&^tsWGRetry == 1 || kind&^tsWGRetry == 2) {
+		kind &^= tsWGRetry
+	}
 	p.handlePacket(b, kind, remote)
 }
 func (p *wgPeer) handlePacket(b []byte, kind uint32, remote net.Addr) {
@@ -391,11 +408,11 @@ func (p *wgPeer) handlePacket(b []byte, kind uint32, remote net.Addr) {
 		}
 		p.lastInitiation = time.Now()
 		p.mu.Unlock()
-		pub, stamp, ck, h, e := wgReadInitiationKind(p.private, b, binary.LittleEndian.Uint32(b))
+		pub, stamp, ck, h, kem, e := wgReadHandshakeInitiation(p.private, b, binary.LittleEndian.Uint32(b), p.tsHybrid)
 		if e != nil || !bytes.Equal(pub, p.public) {
 			return
 		}
-		p.respond(b, remote, stamp, ck, h)
+		p.respondHandshake(b, remote, stamp, ck, h, kem)
 		return
 	}
 	p.mu.Lock()

@@ -76,6 +76,9 @@ func (r *Runtime) realityAccept(in Inbound, raw net.Conn, cfg *tls.Config) (net.
 	} else {
 		err = errors.New("Reality server name mismatch")
 	}
+	if err == nil && in.ClientRandomAuthKey != "" {
+		err = verifyTrustRandomHello(hello, in.trustRandomKey())
+	}
 	if err == nil {
 		digest := sha256.Sum256(hello)
 		err = r.replay.claimFor("reality:"+in.Tag+string(digest[:]), 30*time.Minute)
@@ -146,7 +149,7 @@ func validateRealityTransport(kind string, t TLSOptions, tr Transport) error {
 		return nil
 	}
 	switch kind {
-	case "mixed", "socks", "http", "shadowsocks", "shadowsocksr", "vless", "vmess", "trojan", "anytls", "relay", "snell", "brook":
+	case "mixed", "socks", "http", "shadowsocks", "shadowsocksr", "vless", "vmess", "trojan", "anytls", "relay", "snell", "brook", "trusttunnel":
 	default:
 		return errors.New("Reality requires a TCP stream proxy")
 	}

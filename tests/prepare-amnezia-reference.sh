@@ -8,7 +8,7 @@ module proxysail-amnezia-test-download
 
 go 1.27.3
 EOF
-GOWORK=off go -C "$reference_dir/download" mod download -json github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260828 > "$reference_dir/module.json"
+GOWORK=off go -C "$reference_dir/download" mod download -json github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261116 > "$reference_dir/module.json"
 source_dir=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Dir"])' "$reference_dir/module.json")
 CGO_ENABLED=0 GOWORK=off go build -C "$source_dir" -mod=readonly -trimpath -o "$reference_dir/amneziawg-go" .
 python3 - "$reference_dir" <<'PY'

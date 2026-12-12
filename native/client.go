@@ -165,6 +165,9 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 		ctx = context.WithValue(ctx, dnsBootstrapKey{}, options.Server)
 		ctx = context.WithValue(ctx, dnsQueryOptionsKey{}, options)
 	}
+	if network == "udp" && o.PacketEncoding == "stream" {
+		return r.dialPacketAddr(ctx, tag, address)
+	}
 	if o.Type == "block" {
 		return nil, ErrRejected
 	}
@@ -571,6 +574,8 @@ func (r *Runtime) dialProxyTransportRaw(ctx context.Context, o Outbound) (net.Co
 	var err error
 	if o.Transport.Type == "mkcp" {
 		raw, err = r.dialMKCP(ctx, o)
+	} else if o.Transport.Type == "xdrive" {
+		raw, err = dialXDrive(ctx, r.ctx, o.Transport.XDrive)
 	} else if o.Transport.usesHTTP2(o.TLS.Enabled) {
 		raw, err = r.dialHTTPTransport(ctx, o)
 	} else {
@@ -625,7 +630,7 @@ func (r *Runtime) dialProxyTransportRaw(ctx context.Context, o Outbound) (net.Co
 			conn = secured
 		}
 	}
-	if !o.Transport.usesHTTP2(o.TLS.Enabled) {
+	if o.Transport.Type != "xdrive" && !o.Transport.usesHTTP2(o.TLS.Enabled) {
 		conn, err = dialTransport(conn, o)
 		if err != nil {
 			return nil, err

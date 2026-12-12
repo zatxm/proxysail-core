@@ -155,6 +155,7 @@ type tsHostinfo struct {
 }
 type tsNode struct {
 	ID                            int64
+	Cap                           int
 	StableID, Name, Key, DiscoKey string
 	Addresses, AllowedIPs         []netip.Prefix
 	Endpoints                     []netip.AddrPort
@@ -173,6 +174,11 @@ type tsNode struct {
 }
 
 func (n tsNode) restricted() bool { return n.UnsignedPeerAPIOnly || n.lockInvalid }
+
+func (n tsNode) hybridHandshakes() bool {
+	_, disabled := n.CapMap["https://tailscale.com/cap/disable-hybrid-handshakes"]
+	return n.Cap >= 152 && !disabled
+}
 
 func (n tsNode) derp() int {
 	if n.HomeDERP != 0 {

@@ -110,7 +110,7 @@ var stSignatures = []tls.SignatureScheme{tls.PSSWithSHA256, tls.ECDSAWithP256And
 type stClientHello struct {
 	ech             *browserECH
 	browser         string
-	grease          [5]uint16
+	grease          [6]uint16
 	random, session []byte
 	serverHello     []byte
 	groups          []tls.CurveID
@@ -132,7 +132,13 @@ func newSTHello(config *tls.Config) (*stClientHello, error) {
 		groups = []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}
 	}
 	h := &stClientHello{random: make([]byte, 32), session: make([]byte, 32), groups: groups, suites: []uint16{0x1301, 0x1303, 0x1302}, config: config}
-	rand.Read(h.random)
+	source := config.Rand
+	if source == nil {
+		source = rand.Reader
+	}
+	if _, err := io.ReadFull(source, h.random); err != nil {
+		return nil, err
+	}
 	rand.Read(h.session)
 	return h, h.share(groups[0])
 }

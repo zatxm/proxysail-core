@@ -376,7 +376,19 @@ func (r *Runtime) outboundTLS(ctx context.Context, o Outbound) (*tls.Config, err
 		defer cancel()
 		ctx = context.WithValue(child, dnsBootstrapKey{}, o.DomainResolver.tag())
 	}
-	return prepareClientTLS(ctx, r.clientTLS[o.Tag], o.TLS, r.resolver)
+	cfg, err := prepareClientTLS(ctx, r.clientTLS[o.Tag], o.TLS, r.resolver)
+	if err == nil && o.ClientRandomAuthKey != "" {
+		cfg = cloneTLSConfig(cfg)
+		auth := &trustClientRandom{key: o.trustRandomKey(), name: cfg.ServerName}
+		if len(cfg.EncryptedClientHelloConfigList) != 0 {
+			auth.echName, err = trustECHPublicName(cfg.EncryptedClientHelloConfigList)
+			if err != nil {
+				return nil, err
+			}
+		}
+		cfg.Rand = auth
+	}
+	return cfg, err
 }
 
 func (o Outbound) echDynamic() bool {

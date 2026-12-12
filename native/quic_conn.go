@@ -3,6 +3,7 @@ package native
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -13,10 +14,13 @@ import (
 	"time"
 )
 
+var errQUICStatelessReset = fmt.Errorf("QUIC stateless reset: %w", net.ErrClosed)
+
 type quicFailure struct{ err error }
 type quicPeerCID struct {
-	id    []byte
-	token [16]byte
+	id       []byte
+	token    [16]byte
+	hasToken bool
 }
 type quicPNRange struct{ low, high uint64 }
 type quicFrame struct {
@@ -41,6 +45,7 @@ type quicSpace struct {
 	nextPN       uint64
 	largest      int64
 	received     []quicPNRange
+	receiveFloor uint64
 	ack          bool
 	sent         map[uint64]quicSent
 	queue        []quicFrame
@@ -109,6 +114,9 @@ type quicConn struct {
 	writePhaseAcked                                 bool
 	phaseFirstPN                                    uint64
 	initialHello                                    []byte
+	trustRandomKey, trustRandomHello                []byte
+	trustECH                                        *trustClientRandom
+	localParams                                     []byte
 	peerCIDs                                        map[uint64]quicPeerCID
 	peerCIDSeq, retirePrior                         uint64
 	scratch                                         quicScratch
@@ -127,6 +135,7 @@ func newQUICConn(ctx context.Context, cfg *tls.Config, local, remote net.Addr, c
 	minimum := max(1200, opt.initial)
 	c := &quicConn{keepAlive: 30 * time.Second, minInitial: minimum, ctx: child, cancel: cancel, local: local, remote: remote, pathRemote: remote, cid: append([]byte{}, cid...), dcid: append([]byte{}, dcid...), originalCID: append([]byte{}, odcid...), retryCID: append([]byte{}, retry...), server: server, send: send, cleanup: cleanup, ready: make(chan struct{}), done: make(chan struct{}), packets: make(chan quicDatagram, quicInboxPackets), ops: make(chan *quicOperation, 128), wake: make(chan struct{}, 1), accept: make(chan *quicStream, 128), datagrams: make(chan []byte, 128), streams: map[uint64]*quicStream{}, receiveMax: opt.connectionWindow, start: now, lastReceive: now, lastSend: now, handshakeDeadline: now.Add(15 * time.Second), srtt: 333 * time.Millisecond, rttvar: 166 * time.Millisecond, cwnd: 10 * quicMSS, ssthresh: 4 << 20}
 	c.lastPeerPacket.Store(now.UnixNano())
+	c.trustRandomKey = opt.trustRandomKey
 	c.idleTimeout, c.streamWindow, c.connectionWindow = opt.idleTimeout, opt.streamWindow, opt.connectionWindow
 	if opt.discoverMTU {
 		c.pmtu = &quicPMTU{upper: 1472, next: now.Add(200 * time.Millisecond)}
@@ -184,7 +193,14 @@ func newQUICConn(ctx context.Context, cfg *tls.Config, local, remote net.Addr, c
 	} else {
 		c.tls = tls.QUICClient(&tls.QUICConfig{TLSConfig: tlsOptions})
 	}
-	c.tls.SetTransportParameters(quicConnectionParameters(cid, odcid, retry, server, opt))
+	params := quicConnectionParameters(cid, odcid, retry, server, opt)
+	if c.trustECH = trustECHRandom(tlsOptions); c.trustECH == nil {
+		c.tls.SetTransportParameters(params)
+	} else {
+		// TLS requests the QUIC parameters after it generates the inner hello
+		// and its key shares. The next random it reads belongs to the outer hello.
+		c.localParams = params
+	}
 	return c, nil
 }
 func (c *quicConn) err() error {
@@ -258,9 +274,19 @@ func (c *quicConn) tlsEvents() error {
 				return errors.New("QUIC peer cannot support configured minimum packet size")
 			}
 			c.peer = peer
+			if peer.hasResetToken {
+				initial := c.peerCIDs[0]
+				initial.token, initial.hasToken = peer.resetToken, true
+				c.peerCIDs[0] = initial
+			}
 			c.paramsReceived = true
 		case tls.QUICTransportParametersRequired:
-			return errors.New("QUIC transport parameters were not configured")
+			if c.trustECH == nil || c.localParams == nil {
+				return errors.New("QUIC transport parameters were not configured")
+			}
+			c.trustECH.outer = true
+			c.tls.SetTransportParameters(c.localParams)
+			c.localParams = nil
 		case tls.QUICHandshakeDone:
 			if !c.paramsReceived {
 				return errors.New("missing peer QUIC parameters")
@@ -308,6 +334,8 @@ func (c *quicConn) dropSpace(level int) {
 	s.write = nil
 	s.read = nil
 	s.crypto.clear()
+	s.received = nil
+	s.receiveFloor = 0
 	s.ack = false
 	c.probes[level] = 0
 }
@@ -318,18 +346,15 @@ func (c *quicConn) run() {
 			result = net.ErrClosed
 		}
 		c.failure.Store(&quicFailure{result})
-		for level := 2; level >= 0; level-- {
-			s := &c.spaces[level]
-			if s.write != nil {
-				reason := result.Error()
-				if len(reason) > 128 {
-					reason = reason[:128]
+		var peerClose *quicPeerCloseError
+		if !errors.As(result, &peerClose) && !errors.Is(result, errQUICStatelessReset) {
+			for level := 2; level >= 0; level-- {
+				s := &c.spaces[level]
+				if s.write != nil {
+					frame := quicCloseFrame(level == 2 && c.state.NegotiatedProtocol == "h3", result)
+					_ = c.send(c.scratch.sealPacket(frame, c.dcid, c.cid, c.token, level, s.nextPN, c.phase, s.write))
+					break
 				}
-				frame := quicVar([]byte{28}, 0)
-				frame = quicVar(frame, 0)
-				frame = quicString(frame, reason)
-				_ = c.send(c.scratch.sealPacket(frame, c.dcid, c.cid, c.token, level, s.nextPN, c.phase, s.write))
-				break
 			}
 		}
 		c.cancel()
@@ -699,7 +724,21 @@ func (c *quicConn) receiveStream(id, offset uint64, data []byte, fin bool) error
 	c.retireStream(s)
 	return nil
 }
+func (c *quicConn) isStatelessReset(packet []byte) bool {
+	if !c.established || len(packet) < 21 ||
+		c.packetRemote != nil && !sameQUICAddress(c.packetRemote, c.pathRemote) {
+		return false
+	}
+	// This endpoint uses a single peer CID at a time. Only its authenticated,
+	// active token can close the connection.
+	peer := c.peerCIDs[c.peerCIDSeq]
+	return peer.hasToken && subtle.ConstantTimeCompare(peer.token[:], packet[len(packet)-16:]) == 1
+}
+
 func (c *quicConn) handleDatagram(packet []byte) error {
+	if c.isStatelessReset(packet) {
+		return errQUICStatelessReset
+	}
 	if c.packetRemote != nil && !sameQUICAddress(c.packetRemote, c.pathRemote) && (!c.established || !sameQUICIP(c.packetRemote, c.pathRemote)) {
 		return nil
 	}
@@ -733,7 +772,6 @@ func (c *quicConn) handleDatagram(packet []byte) error {
 			s.read, s.write = read, write
 			s.nextPN = nextPN
 			s.largest = -1
-			s.received = nil
 			data := c.initialHello
 			var offset uint64
 			for len(data) > 0 {
@@ -810,7 +848,9 @@ func (c *quicConn) handleDatagram(packet []byte) error {
 		}
 		if !c.server && header.level == 0 && len(c.retryCID) == 0 && len(header.scid) > 0 {
 			c.dcid = append(c.dcid[:0], header.scid...)
-			c.peerCIDs[0] = quicPeerCID{id: append([]byte{}, header.scid...)}
+			initial := c.peerCIDs[0]
+			initial.id = append(initial.id[:0], header.scid...)
+			c.peerCIDs[0] = initial
 		}
 		if !space.record(pn) {
 			space.ack = true

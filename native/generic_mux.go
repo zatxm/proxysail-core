@@ -79,19 +79,19 @@ func (o MultiplexOptions) validate(kind string, server bool) error {
 type genericMuxBypassKey struct{}
 
 // routeDial returns this internal dispatch target; relay takes over without an extra pipe or copy.
-type genericMuxTarget struct {
+type inboundStreamTarget struct {
 	request request
 	options MultiplexOptions
 }
 
-func (*genericMuxTarget) Read([]byte) (int, error)         { return 0, net.ErrClosed }
-func (*genericMuxTarget) Write([]byte) (int, error)        { return 0, net.ErrClosed }
-func (*genericMuxTarget) Close() error                     { return nil }
-func (*genericMuxTarget) LocalAddr() net.Addr              { return &net.TCPAddr{} }
-func (*genericMuxTarget) RemoteAddr() net.Addr             { return &net.TCPAddr{} }
-func (*genericMuxTarget) SetDeadline(time.Time) error      { return nil }
-func (*genericMuxTarget) SetReadDeadline(time.Time) error  { return nil }
-func (*genericMuxTarget) SetWriteDeadline(time.Time) error { return nil }
+func (*inboundStreamTarget) Read([]byte) (int, error)         { return 0, net.ErrClosed }
+func (*inboundStreamTarget) Write([]byte) (int, error)        { return 0, net.ErrClosed }
+func (*inboundStreamTarget) Close() error                     { return nil }
+func (*inboundStreamTarget) LocalAddr() net.Addr              { return &net.TCPAddr{} }
+func (*inboundStreamTarget) RemoteAddr() net.Addr             { return &net.TCPAddr{} }
+func (*inboundStreamTarget) SetDeadline(time.Time) error      { return nil }
+func (*inboundStreamTarget) SetReadDeadline(time.Time) error  { return nil }
+func (*inboundStreamTarget) SetWriteDeadline(time.Time) error { return nil }
 
 type genericMuxSession interface {
 	open(context.Context) (net.Conn, error)

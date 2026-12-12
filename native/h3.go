@@ -9,13 +9,15 @@ import (
 	"strings"
 )
 
+const h3NoError = 0x100
+
 // Peers may finish reading an already-written request before its FIN arrives,
 // using H3_NO_ERROR or the legacy QUIC code0.
 // The caller must still read and validate the response status.
 func h3FinishRequest(s *quicStream) error {
 	err := s.CloseWrite()
 	var stop *quicStreamStopError
-	if errors.As(err, &stop) && (stop.code == 0 || stop.code == 0x100) {
+	if errors.As(err, &stop) && (stop.code == 0 || stop.code == h3NoError) {
 		return nil
 	}
 	return err

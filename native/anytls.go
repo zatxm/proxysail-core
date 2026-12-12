@@ -14,6 +14,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -221,14 +222,16 @@ func (c *anyClient) dial(ctx context.Context, network, address string) (net.Conn
 		return nil, net.ErrClosed
 	}
 	var selected *anySession
-	for i := len(c.sessions) - 1; i >= 0; i-- {
-		s := c.sessions[i]
-		s.mu.Lock()
-		idle := !s.closed && len(s.streams) == 0 && s.next < ^uint32(0)
-		s.mu.Unlock()
-		if idle {
-			selected = s
-			break
+	if !c.outbound.DisableSessionReuse {
+		for i := len(c.sessions) - 1; i >= 0; i-- {
+			s := c.sessions[i]
+			s.mu.Lock()
+			idle := !s.closed && len(s.streams) == 0 && s.next < ^uint32(0)
+			s.mu.Unlock()
+			if idle {
+				selected = s
+				break
+			}
 		}
 	}
 	if selected != nil {
@@ -292,7 +295,7 @@ func (c *anyClient) dial(ctx context.Context, network, address string) (net.Conn
 		return nil, net.ErrClosed
 	}
 	c.sessions = append(c.sessions, s)
-	if c.idleTimer == nil {
+	if !c.outbound.DisableSessionReuse && c.idleTimer == nil {
 		interval := 30 * time.Second
 		if c.outbound.IdleSessionCheckInterval != "" {
 			interval, _ = time.ParseDuration(c.outbound.IdleSessionCheckInterval)
@@ -300,7 +303,17 @@ func (c *anyClient) dial(ctx context.Context, network, address string) (net.Conn
 		c.idleTimer = time.AfterFunc(interval, c.reap)
 	}
 	c.mu.Unlock()
-	go func() { defer close(s.done); err := s.loop(nil, request{}); s.close(err) }()
+	go func() {
+		defer close(s.done)
+		s.close(s.loop(nil, request{}))
+		if c.outbound.DisableSessionReuse {
+			c.mu.Lock()
+			if i := slices.Index(c.sessions, s); i >= 0 {
+				c.sessions = slices.Delete(c.sessions, i, i+1)
+			}
+			c.mu.Unlock()
+		}
+	}()
 	return c.runtime.own(stream)
 }
 
@@ -808,6 +821,10 @@ func (c *anyStream) Close() error {
 	s.idle = time.Now()
 	dead := s.closed
 	s.mu.Unlock()
+	if s.client != nil && s.client.outbound.DisableSessionReuse {
+		s.close(net.ErrClosed)
+		return nil
+	}
 	if !dead {
 		return s.send(anyFrame(3, c.id, nil))
 	}

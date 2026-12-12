@@ -25,6 +25,8 @@ func kernelSocket(conn net.Conn) (syscall.RawConn, error) {
 			conn = c.Conn
 		case *tlsRecordFragmentConn:
 			conn = c.Conn
+		case *trustAuthConn:
+			conn = c.Conn
 		default:
 			return nil, errors.New("kernel TLS requires an unbuffered TCP socket")
 		}
