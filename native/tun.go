@@ -301,6 +301,7 @@ func tunCommand(path string, input string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, path, args...)
+	prepareTUNCommand(c)
 	if input != "" {
 		c.Stdin = strings.NewReader(input)
 	}

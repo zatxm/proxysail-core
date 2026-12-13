@@ -382,6 +382,12 @@ func DecodeRuleSet(data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Binary matchers are private runtime fields. Materialize them only for
+	// export, otherwise JSON would silently drop entire conditions.
+	budget := 64 << 20
+	if err := expandSRSConditions(rules, &budget); err != nil {
+		return nil, err
+	}
 	return json.Marshal(map[string]any{"version": 4, "rules": rules})
 }
 

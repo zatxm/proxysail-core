@@ -184,3 +184,18 @@ func TestDNSDetourDoesNotBypassFailedAuthentication(t *testing.T) {
 		t.Fatal("DNS bypassed proxy and reached origin directly")
 	}
 }
+
+func TestDNSQuestionOverridesListenerMetadata(t *testing.T) {
+	cfg := Config{DNS: DNSConfig{Final: "real", Servers: []DNSServer{{Type: "fakeip", Tag: "fake"}, {Type: "hosts", Tag: "real", Predefined: map[string][]string{"edge.example": {"192.0.2.16"}}}}, Rules: []DNSRule{{Rule: Rule{Domain: []string{"previous.example"}}, Server: "fake"}}}}
+	r := newTestRuntime(t, cfg)
+	ctx := context.WithValue(t.Context(), metadataKey{}, Metadata{Domain: "previous.example"})
+	query, _ := makeDNSQuery("edge.example", 1)
+	answer, err := r.resolver.exchangePolicy(ctx, query, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ips, _, err := parseDNSReply(query, answer)
+	if err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.16" {
+		t.Fatal("used a stale domain instead of the DNS question", ips, err)
+	}
+}

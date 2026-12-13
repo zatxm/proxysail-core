@@ -168,6 +168,9 @@ func (r *resolver) exchangePolicy(ctx context.Context, query []byte, real bool) 
 	q := request{network: "udp", address: net.JoinHostPort(host, "53"), queryType: typ, inbound: inbound, dns: true}
 	if metadata, ok := ctx.Value(metadataKey{}).(Metadata); ok {
 		q.metadata = metadata
+		// A reverse lookup may describe the DNS listener (or the upstream).
+		// Evaluate this packet's question, never that previous connection name.
+		q.metadata.Domain = ""
 	}
 	if len(r.preferredTags) > 0 {
 		preferred, err := r.dnsPreferences(ctx, host)
