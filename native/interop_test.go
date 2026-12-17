@@ -33,6 +33,10 @@ func referenceRuntime(t *testing.T, config Config) {
 			for _, item := range nodes {
 				node := item.(map[string]any)
 				if key == "outbounds" {
+					if version, ok := node["udp_over_tcp_version"]; ok {
+						node["udp_over_tcp"] = map[string]any{"enabled": node["udp_over_tcp"], "version": version}
+						delete(node, "udp_over_tcp_version")
+					}
 					if options, ok := node["tls"].(map[string]any); ok && options["reality"] != nil {
 						// The official client requires uTLS; the native client does
 						// its own handshake and has no uTLS dependency.

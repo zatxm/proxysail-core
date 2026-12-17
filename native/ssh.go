@@ -153,24 +153,24 @@ func (w *sshWire) authClient(o Outbound) error {
 		}
 	}
 }
-func (w *sshWire) authServer(in Inbound) error {
+func (w *sshWire) authServer(in Inbound) (string, error) {
 	b, e := w.next()
 	if e != nil {
-		return e
+		return "", e
 	}
 	r := sshReader{b: b}
 	kind := r.take(1)
 	service := string(r.str())
 	if r.err != nil || kind[0] != 5 || service != "ssh-userauth" || len(r.b) != 0 {
-		return errors.New("SSH userauth service required")
+		return "", errors.New("SSH userauth service required")
 	}
 	if e = w.writePacket(sshText([]byte{6}, "ssh-userauth")); e != nil {
-		return e
+		return "", e
 	}
 	for range 6 {
 		b, e = w.next()
 		if e != nil {
-			return e
+			return "", e
 		}
 		r = sshReader{b: b}
 		kind = r.take(1)
@@ -178,7 +178,7 @@ func (w *sshWire) authServer(in Inbound) error {
 		service = string(r.str())
 		method := string(r.str())
 		if r.err != nil || kind[0] != 50 || service != "ssh-connection" {
-			return errors.New("invalid SSH authentication request")
+			return "", errors.New("invalid SSH authentication request")
 		}
 		valid := 0
 		switch method {
@@ -186,7 +186,7 @@ func (w *sshWire) authServer(in Inbound) error {
 			change := r.take(1)
 			password := r.str()
 			if r.err != nil || change[0] != 0 || len(r.b) != 0 {
-				return errors.New("invalid SSH password authentication")
+				return "", errors.New("invalid SSH password authentication")
 			}
 			for _, u := range in.Users {
 				if u.Password != "" {
@@ -198,7 +198,7 @@ func (w *sshWire) authServer(in Inbound) error {
 			algorithm := string(r.str())
 			public := r.str()
 			if r.err != nil || len(signed) != 1 {
-				return errors.New("invalid SSH publickey authentication")
+				return "", errors.New("invalid SSH publickey authentication")
 			}
 			matched := false
 			for _, u := range in.Users {
@@ -218,7 +218,7 @@ func (w *sshWire) authServer(in Inbound) error {
 			if signed[0] == 0 {
 				if matched && r.err == nil && len(r.b) == 0 {
 					if e = w.writePacket(sshString(sshText([]byte{60}, algorithm), public)); e != nil {
-						return e
+						return "", e
 					}
 					continue
 				}
@@ -235,22 +235,22 @@ func (w *sshWire) authServer(in Inbound) error {
 			r.str()
 			r.str()
 			if r.err != nil || len(r.b) != 0 {
-				return errors.New("invalid SSH interactive request")
+				return "", errors.New("invalid SSH interactive request")
 			}
 			challenge := sshInt(sshText(sshText(sshText([]byte{60}, "ProxySail"), ""), ""), 1)
 			if e = w.writePacket(append(sshText(challenge, "Password: "), 0)); e != nil {
-				return e
+				return "", e
 			}
 			response, err := w.next()
 			if err != nil {
-				return err
+				return "", err
 			}
 			r = sshReader{b: response}
 			kind := r.take(1)
 			count := r.u32()
 			password := r.str()
 			if r.err != nil || kind[0] != 61 || count != 1 || len(r.b) != 0 {
-				return errors.New("invalid SSH interactive response")
+				return "", errors.New("invalid SSH interactive response")
 			}
 			for _, u := range in.Users {
 				if u.Password != "" {
@@ -260,13 +260,13 @@ func (w *sshWire) authServer(in Inbound) error {
 		default:
 		}
 		if valid == 1 {
-			return w.writePacket([]byte{52})
+			return username, w.writePacket([]byte{52})
 		}
 		if e = w.writePacket(append(sshText([]byte{51}, "publickey,password,keyboard-interactive"), 0)); e != nil {
-			return e
+			return "", e
 		}
 	}
-	return errors.New("SSH authentication attempt limit exceeded")
+	return "", errors.New("SSH authentication attempt limit exceeded")
 }
 
 const sshWindow = 256 * 1024
@@ -832,9 +832,11 @@ func (r *Runtime) serveSSH(in Inbound, raw net.Conn, q request) error {
 	if e := w.handshake(true, key, nil, false); e != nil {
 		return e
 	}
-	if e := w.authServer(in); e != nil {
-		return e
+	user, err := w.authServer(in)
+	if err != nil {
+		return err
 	}
+	q.metadata.AuthUser = user
 	raw.SetDeadline(time.Time{})
 	s := newSSHSession(w)
 	s.accept = func(c *sshChannel, kind string, extra []byte) {

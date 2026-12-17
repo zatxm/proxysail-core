@@ -21,6 +21,7 @@ type streamPacketConn struct {
 	net.Conn
 	address         string
 	trojan          bool
+	uotAddressed    bool
 	readMu, writeMu sync.Mutex
 }
 
@@ -32,9 +33,13 @@ func (c *streamPacketConn) readPacket(b []byte) (int, string, error) {
 	c.readMu.Lock()
 	defer c.readMu.Unlock()
 	address := c.address
-	if c.trojan {
+	if c.trojan || c.uotAddressed {
 		var err error
-		address, err = readAddress(c.Conn)
+		if c.uotAddressed {
+			address, err = readUOTAddress(c.Conn)
+		} else {
+			address, err = readAddress(c.Conn)
+		}
 		if err != nil {
 			return 0, "", err
 		}
@@ -70,10 +75,13 @@ func (c *streamPacketConn) writePacket(b []byte, address string) (int, error) {
 	defer c.writeMu.Unlock()
 	var header []byte
 	var err error
-	if c.trojan {
+	if c.trojan || c.uotAddressed {
 		header, err = encodeAddress(address)
 		if err != nil {
 			return 0, err
+		}
+		if c.uotAddressed {
+			header[0] = uotAddressType(header[0])
 		}
 	}
 	header = binary.BigEndian.AppendUint16(header, uint16(len(b)))

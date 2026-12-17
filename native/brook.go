@@ -32,7 +32,7 @@ type BrookOptions struct {
 
 func (o BrookOptions) validate(kind, password string, transport Transport, tls bool) error {
 	if kind != "brook" {
-		if o.WithoutBrookProtocol || o.ClientHKDFInfo != "" || o.ServerHKDFInfo != "" || o.UDPOverStream || o.UDPOverTCP && kind != "naive" || o.Tengo != "" || o.TengoFile != "" {
+		if o.WithoutBrookProtocol || o.ClientHKDFInfo != "" || o.ServerHKDFInfo != "" || o.UDPOverStream || o.Tengo != "" || o.TengoFile != "" {
 			return errors.New("Brook options require brook type")
 		}
 		return nil

@@ -259,12 +259,6 @@ func serveHTTP3(q *quicConn, handler http.Handler) error {
 		workers.Go(func() {
 			defer func() { <-slots }()
 			defer s.Close()
-			// Standard HTTP handlers use ErrAbortHandler to reset a truncated response.
-			defer func() {
-				if v := recover(); v != nil && v != http.ErrAbortHandler {
-					panic(v)
-				}
-			}()
 			if s.id&2 != 0 {
 				if e := h3Uni(s); e != nil {
 					q.cancel()
@@ -280,50 +274,60 @@ func serveHTTP3(q *quicConn, handler http.Handler) error {
 			if e != nil {
 				return
 			}
-			w := &xH3Writer{stream: &trustH3Conn{quicStream: s}, header: make(http.Header)}
-			u, e := url.ParseRequestURI(h[":path"])
-			connect := h[":method"] == "CONNECT"
-			if connect && h[":scheme"] == "" && h[":path"] == "" {
-				u, e = &url.URL{Host: h[":authority"]}, nil
-			}
-			if e != nil || u.IsAbs() || !connect && h[":scheme"] != "https" || connect && (h[":scheme"] != "" || h[":path"] != "") || h[":authority"] == "" || h[":protocol"] != "" {
-				w.WriteHeader(400)
-				s.CloseWrite()
-				return
-			}
-			ctx, cancel := context.WithCancel(serverCtx)
-			defer cancel()
-			s.peerCancel.Store(&cancel)
-			if s.peerCanceled.Load() {
-				cancel()
-			}
-			defer s.peerCancel.Store(nil)
-			ctx = context.WithValue(ctx, http.LocalAddrContextKey, q.local)
-			requestURI := u.RequestURI()
-			if connect {
-				requestURI = h[":authority"]
-			}
-			req := (&http.Request{Method: h[":method"], URL: u, RequestURI: requestURI, Proto: "HTTP/3.0", ProtoMajor: 3, Host: h[":authority"], Header: make(http.Header), Body: &xH3RequestBody{&trustH3Conn{quicStream: s}}, RemoteAddr: q.remote.String(), ContentLength: -1, TLS: &q.state}).WithContext(ctx)
-			for key, value := range h {
-				if !strings.HasPrefix(key, ":") {
-					req.Header.Set(key, value)
-				}
-			}
-			if v := req.Header.Get("Content-Length"); v != "" {
-				n, e := strconv.ParseInt(v, 10, 64)
-				if e != nil || n < 0 {
-					w.WriteHeader(400)
-					s.CloseWrite()
-					return
-				}
-				req.ContentLength = n
-			}
-			s.SetDeadline(time.Time{})
-			handler.ServeHTTP(w, req)
-			if !w.written {
-				w.WriteHeader(200)
-			}
-			s.CloseWrite()
+			serveH3Request(serverCtx, q, s, h, handler)
 		})
 	}
+}
+
+func serveH3Request(serverCtx context.Context, q *quicConn, s *quicStream, h map[string]string, handler http.Handler) {
+	// Standard HTTP handlers use ErrAbortHandler to reset a truncated response.
+	defer func() {
+		if v := recover(); v != nil && v != http.ErrAbortHandler {
+			panic(v)
+		}
+	}()
+	w := &xH3Writer{stream: &trustH3Conn{quicStream: s}, header: make(http.Header)}
+	u, e := url.ParseRequestURI(h[":path"])
+	connect := h[":method"] == "CONNECT"
+	if connect && h[":scheme"] == "" && h[":path"] == "" {
+		u, e = &url.URL{Host: h[":authority"]}, nil
+	}
+	if e != nil || u.IsAbs() || !connect && h[":scheme"] != "https" || connect && (h[":scheme"] != "" || h[":path"] != "") || h[":authority"] == "" || h[":protocol"] != "" {
+		w.WriteHeader(400)
+		s.CloseWrite()
+		return
+	}
+	ctx, cancel := context.WithCancel(serverCtx)
+	defer cancel()
+	s.peerCancel.Store(&cancel)
+	if s.peerCanceled.Load() {
+		cancel()
+	}
+	defer s.peerCancel.Store(nil)
+	ctx = context.WithValue(ctx, http.LocalAddrContextKey, q.local)
+	requestURI := u.RequestURI()
+	if connect {
+		requestURI = h[":authority"]
+	}
+	req := (&http.Request{Method: h[":method"], URL: u, RequestURI: requestURI, Proto: "HTTP/3.0", ProtoMajor: 3, Host: h[":authority"], Header: make(http.Header), Body: &xH3RequestBody{&trustH3Conn{quicStream: s}}, RemoteAddr: q.remote.String(), ContentLength: -1, TLS: &q.state}).WithContext(ctx)
+	for key, value := range h {
+		if !strings.HasPrefix(key, ":") {
+			req.Header.Set(key, value)
+		}
+	}
+	if v := req.Header.Get("Content-Length"); v != "" {
+		n, e := strconv.ParseInt(v, 10, 64)
+		if e != nil || n < 0 {
+			w.WriteHeader(400)
+			s.CloseWrite()
+			return
+		}
+		req.ContentLength = n
+	}
+	s.SetDeadline(time.Time{})
+	handler.ServeHTTP(w, req)
+	if !w.written {
+		w.WriteHeader(200)
+	}
+	s.CloseWrite()
 }

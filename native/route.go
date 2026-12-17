@@ -592,14 +592,24 @@ func (r *Runtime) routeDial(ctx context.Context, q request) (net.Conn, error) {
 	if r.ctx.Err() != nil {
 		return nil, net.ErrClosed
 	}
-	if q.network == "tcp" && (q.address == genericMuxAddress || q.address == packetAddrDestination) {
+	if q.network == "tcp" && (q.address == genericMuxAddress || q.address == packetAddrDestination || uotVersion(q.address) != 0) {
 		for _, in := range r.config.Inbounds {
 			if in.Tag != q.inbound {
 				continue
 			}
+			if uotVersion(q.address) != 0 {
+				switch in.Type {
+				case "shadowsocks", "socks", "mixed":
+					return &inboundStreamTarget{request: q}, nil
+				}
+				break
+			}
 			if q.address == genericMuxAddress && in.Multiplex.Enabled || q.address == packetAddrDestination && in.PacketEncoding == "stream" {
 				return &inboundStreamTarget{request: q, options: in.Multiplex}, nil
 			}
+		}
+		if uotVersion(q.address) != 0 {
+			return nil, errors.New("UoT is not available on this inbound")
 		}
 		if q.address == packetAddrDestination {
 			return nil, errors.New("PacketAddr is disabled on this inbound")

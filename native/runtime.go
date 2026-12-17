@@ -308,7 +308,7 @@ func New(ctx context.Context, raw []byte, logger *zap.Logger) (*Runtime, error) 
 		if o.Multiplex.generic(o.Type) {
 			r.genericMuxClients[o.Tag] = &genericMuxClient{runtime: r, outbound: o}
 		}
-		if (o.Type == "vmess" || o.Type == "vless") && (o.Multiplex.Enabled && !o.Multiplex.generic(o.Type) || o.Flow != "") || o.plugin != nil && o.plugin.mux {
+		if (o.Type == "vmess" || o.Type == "vless") && (o.Multiplex.Enabled && !o.Multiplex.generic(o.Type) || o.Flow != "" || o.PacketEncoding == "xudp") || o.plugin != nil && o.plugin.mux {
 			r.proxyMuxClients[o.Tag] = &proxyMuxClient{runtime: r, outbound: o}
 		}
 		if o.Type == "selector" || o.Type == "urltest" {
@@ -400,7 +400,7 @@ func New(ctx context.Context, raw []byte, logger *zap.Logger) (*Runtime, error) 
 		if o.Type == "masque" {
 			r.masqueClients[o.Tag] = &masqueClient{nat: newMasqueNAT(r, o.nat), runtime: r, outbound: o, wake: make(chan struct{}, 1)}
 		}
-		if o.Type == "trusttunnel" || o.Type == "naive" {
+		if o.Type == "trusttunnel" || o.Type == "naive" || o.Type == "http" && o.HTTPVersion == 2 {
 			r.trustClients[o.Tag] = newTrustClient(r, o)
 		}
 		if isQUICProxy(o.Type) {
@@ -454,8 +454,10 @@ func New(ctx context.Context, raw []byte, logger *zap.Logger) (*Runtime, error) 
 			}
 		}
 		r.serverTLS[in.Tag] = c
-		if in.NaiveFrontend != "" {
-			in.naiveFrontend = r.newNaiveFrontend(in.NaiveFrontend)
+		if target, err := in.frontendTarget(); err != nil {
+			return nil, err
+		} else if target != nil || in.Masquerade != nil {
+			in.webFrontend = r.newWebFrontend(target, in.Masquerade)
 		}
 		if in.Transport.Type == "xhttp" {
 			r.xhttpServers[in.Tag] = newXHTTPServer(r, *in)
@@ -485,6 +487,7 @@ func New(ctx context.Context, raw []byte, logger *zap.Logger) (*Runtime, error) 
 		if in.Type == "vmess" {
 			for _, user := range in.Users {
 				u, _ := newVMessUser(user.UUID)
+				u.name = user.Name
 				u.legacy = user.AlterID > 0
 				r.vmessUsers["in:"+in.Tag] = append(r.vmessUsers["in:"+in.Tag], u)
 			}
@@ -715,6 +718,11 @@ func (r *Runtime) Start() error {
 				break
 			}
 			r.quicListeners[in.Tag] = l
+			if in.Masquerade != nil {
+				if startErr = r.startHY2Website(in); startErr != nil {
+					break
+				}
+			}
 			continue
 		}
 		listener, err := in.ListenOptions.listen(r.ctx, "tcp", portAddress(host, in.ListenPort))
@@ -848,7 +856,7 @@ func (r *Runtime) Start() error {
 			go func() { defer r.workers.Done(); r.ocServers[in.Tag].dtls.run() }()
 		}
 		r.workers.Add(1)
-		if in.Transport.Type == "xhttp" || in.Transport.usesHTTP2(in.TLS.Enabled) || in.Type == "trusttunnel" || in.Type == "naive" || in.Type == "masque" {
+		if in.Transport.Type == "xhttp" || in.Transport.usesHTTP2(in.TLS.Enabled) || in.Type == "trusttunnel" || in.Type == "naive" || in.Type == "http" && in.HTTPVersion == 2 || in.Type == "masque" {
 			server := r.newHTTPServer(in)
 			if key := in.trustRandomKey(); len(key) > 0 && !in.TLS.realityEnabled() {
 				auth := &trustAuthListener{Listener: listener, key: key}
@@ -1080,8 +1088,8 @@ func (r *Runtime) Close() error {
 		_ = server.Close()
 	}
 	for _, in := range r.config.Inbounds {
-		if in.naiveFrontend != nil {
-			in.naiveFrontend.transport.CloseIdleConnections()
+		if in.webFrontend != nil {
+			in.webFrontend.close()
 		}
 	}
 	for _, client := range r.httpClients {
@@ -1211,7 +1219,11 @@ var relaySmallBuffers = sync.Pool{New: func() any { return new([2048]byte) }}
 
 func (r *Runtime) relay(a, b net.Conn) {
 	if target, ok := b.(*inboundStreamTarget); ok {
-		if target.request.address == packetAddrDestination {
+		if uotVersion(target.request.address) != 0 {
+			if err := r.serveUOT(a, target.request); err != nil && !errors.Is(err, io.EOF) {
+				logDebug(r.logger, err, "UoT: connection closed")
+			}
+		} else if target.request.address == packetAddrDestination {
 			if err := r.servePacketAddr(a, target.request); err != nil && !errors.Is(err, io.EOF) {
 				logDebug(r.logger, err, "PacketAddr: connection closed")
 			}

@@ -23,6 +23,12 @@ func validateTrustOptions(kind string, version int, tls TLSOptions) error {
 	if kind == "masque" {
 		return nil
 	}
+	if kind == "http" && version == 2 {
+		if !tls.Enabled || len(tls.ALPN) > 0 && !slices.Contains(tls.ALPN, "h2") || tls.MaxVersion == "1.0" || tls.MaxVersion == "1.1" {
+			return errors.New("HTTP/2 CONNECT requires TLS 1.2 or newer with h2")
+		}
+		return nil
+	}
 	if kind == "naive" {
 		if version != 0 {
 			return errors.New("Naive uses network/quic instead of http_version")
@@ -31,7 +37,7 @@ func validateTrustOptions(kind string, version int, tls TLSOptions) error {
 	}
 	if kind != "trusttunnel" {
 		if version != 0 {
-			return errors.New("http_version requires TrustTunnel")
+			return errors.New("unsupported http_version for this protocol")
 		}
 		return nil
 	}
@@ -181,11 +187,18 @@ func (c *trustClient) connect(ctx context.Context, authority string) (net.Conn, 
 		return nil, err
 	}
 	req.Host = authority
-	req.Header.Set("Proxy-Authorization", c.authorization())
-	req.Header.Set("User-Agent", runtime.GOOS+" ProxySail "+authority)
+	label := "TrustTunnel"
+	if c.outbound.Type == "http" {
+		label = "HTTP/2"
+	} else {
+		req.Header.Set("User-Agent", runtime.GOOS+" ProxySail "+authority)
+	}
+	if c.outbound.Username != "" || c.outbound.Password != "" {
+		req.Header.Set("Proxy-Authorization", c.authorization())
+	}
 	response, err := c.http.RoundTrip(req)
 	if err == nil && (response.ProtoMajor != 2 || response.StatusCode != 200) {
-		err = fmt.Errorf("TrustTunnel CONNECT: HTTP %d", response.StatusCode)
+		err = fmt.Errorf("%s CONNECT: HTTP %d", label, response.StatusCode)
 	}
 	if err != nil {
 		cancel()
@@ -196,12 +209,12 @@ func (c *trustClient) connect(ctx context.Context, authority string) (net.Conn, 
 		}
 		// Authentication invalidates the whole session, including existing streams.
 		// This also closes an in-flight shared mux without taking its creation lock.
-		if response != nil && response.StatusCode == 407 {
+		if c.outbound.Type == "trusttunnel" && response != nil && response.StatusCode == 407 {
 			c.invalidateHTTP()
 		}
 		return nil, err
 	}
-	conn := &httpStreamConn{reader: response.Body, writer: writer, closeWrite: writer.Close, local: streamAddr("trusttunnel"), remote: streamAddr(authority)}
+	conn := &httpStreamConn{reader: response.Body, writer: writer, closeWrite: writer.Close, local: streamAddr(c.outbound.Type), remote: streamAddr(authority)}
 	conn.close = func() { cancel(); reader.Close(); writer.Close(); response.Body.Close() }
 	if err := ctx.Err(); err != nil {
 		conn.Close()
@@ -253,10 +266,10 @@ func (r *Runtime) serveTrustHTTP(in Inbound, w http.ResponseWriter, req *http.Re
 	r.workers.Add(1)
 	r.mu.Unlock()
 	defer r.workers.Done()
-	if in.naiveFrontend != nil {
+	if in.webFrontend != nil {
 		_, authenticated := trustUser(in, req.Header.Get("Proxy-Authorization"))
 		if req.Method != "CONNECT" || !authenticated || req.ProtoMajor == 1 {
-			in.naiveFrontend.ServeHTTP(w, req)
+			in.webFrontend.ServeHTTP(w, req)
 			return
 		}
 	}
@@ -289,7 +302,9 @@ func (r *Runtime) serveTrustHTTP(in Inbound, w http.ResponseWriter, req *http.Re
 		if reply != "" {
 			w.Header().Set("Padding-Type-Reply", reply)
 		}
-		r.serveNaive(in, conn, req.Host, req.Header.Get("Proxy-Authorization"), padded, respond)
+		r.serveHTTPConnect(in, conn, req.Host, req.Header.Get("Proxy-Authorization"), padded, respond)
+	} else if in.Type == "http" {
+		r.serveHTTPConnect(in, conn, req.Host, req.Header.Get("Proxy-Authorization"), false, respond)
 	} else {
 		r.serveTrust(in, conn, req.Host, req.Header.Get("Proxy-Authorization"), respond)
 	}

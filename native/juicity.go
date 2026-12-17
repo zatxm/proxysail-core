@@ -147,6 +147,7 @@ func (s *quicProxySession) serveJuicityStream(r *Runtime, in Inbound, stream *qu
 		if b[0] != 0 || b[1] != 0 {
 			return errors.New("invalid Juicity authentication header")
 		}
+		var user string
 		valid := 0
 		for _, u := range in.Users {
 			id, _ := parseUUID(u.UUID)
@@ -154,13 +155,16 @@ func (s *quicProxySession) serveJuicityStream(r *Runtime, in Inbound, stream *qu
 			if e != nil {
 				return e
 			}
-			valid |= subtle.ConstantTimeCompare(id[:], b[2:18]) & subtle.ConstantTimeCompare(token, b[18:])
+			if subtle.ConstantTimeCompare(id[:], b[2:18])&subtle.ConstantTimeCompare(token, b[18:]) == 1 {
+				valid = 1
+				user = u.Name
+			}
 		}
 		if valid != 1 {
 			s.conn.cancel()
 			return errors.New("Juicity authentication rejected")
 		}
-		once.Do(func() { close(auth) })
+		once.Do(func() { s.authUser = user; close(auth) })
 		return nil
 	}
 	if e := waitQUICAuth(s.conn.ctx, auth); e != nil {
@@ -196,7 +200,7 @@ func (s *quicProxySession) serveJuicityStream(r *Runtime, in Inbound, stream *qu
 		if _, e = encodeAddress(address); e != nil {
 			return e
 		}
-		q := request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: "udp", inbound: in.Tag, source: s.conn.remote.String(), address: address}
+		q := s.routeRequest(r, in.Tag, "udp", address)
 		e = flows.send(address, q, body, func(b []byte, from string) error {
 			sendMu.Lock()
 			defer sendMu.Unlock()

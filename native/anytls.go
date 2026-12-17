@@ -1,7 +1,6 @@
 package native
 
 import (
-	"bytes"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
@@ -331,7 +330,7 @@ func (s *anySession) open(address, network string) (net.Conn, error) {
 	s.mu.Unlock()
 	requestAddress := address
 	if network == "udp" {
-		requestAddress = "sp.v2.udp-over-tcp.arpa:443"
+		requestAddress = uotV2HTTPS
 	}
 	encoded, err := encodeAddress(requestAddress)
 	if err != nil {
@@ -603,7 +602,10 @@ func (r *Runtime) serveAnyTLS(in Inbound, c net.Conn, q request) error {
 	valid := 0
 	for _, user := range in.Users {
 		sum := sha256.Sum256([]byte(user.Password))
-		valid |= subtle.ConstantTimeCompare(sum[:], auth[:32])
+		if subtle.ConstantTimeCompare(sum[:], auth[:32]) == 1 {
+			q.metadata.AuthUser = user.Name
+			valid = 1
+		}
 	}
 	if valid != 1 {
 		return errors.New("AnyTLS authentication rejected")
@@ -626,8 +628,7 @@ func (r *Runtime) handleAnyStream(stream *anyStream, q request) error {
 		return err
 	}
 	q.address = address
-	host, _, _ := net.SplitHostPort(address)
-	if host == "sp.v2.udp-over-tcp.arpa" {
+	if uotVersion(address) != 0 {
 		if stream.session.version.Load() >= 2 {
 			if err := stream.session.send(anyFrame(7, stream.id, nil)); err != nil {
 				return err
@@ -859,65 +860,4 @@ func (c *anyStream) SetWriteDeadline(t time.Time) error {
 	}
 	c.mu.Unlock()
 	return nil
-}
-
-func (r *Runtime) serveUOT(c net.Conn, q request) error {
-	var mode [1]byte
-	if _, err := io.ReadFull(c, mode[:]); err != nil {
-		return err
-	}
-	address, err := readAddress(c)
-	if err != nil {
-		return err
-	}
-	if mode[0] == 1 {
-		q.address = address
-		return r.serveStreamPackets(c, q, false)
-	}
-	if mode[0] != 0 {
-		return errors.New("invalid UoT connection mode")
-	}
-	flows := newUDPFlows(r)
-	defer flows.Close()
-	var writes sync.Mutex
-	for {
-		address, err := readUOTAddress(c)
-		if err != nil {
-			return err
-		}
-		var size [2]byte
-		if _, err := io.ReadFull(c, size[:]); err != nil {
-			return err
-		}
-		data := make([]byte, int(binary.BigEndian.Uint16(size[:])))
-		if _, err := io.ReadFull(c, data); err != nil {
-			return err
-		}
-		q.address = address
-		if err := flows.send(address, q, data, func(data []byte, from string) error {
-			addr, err := encodeAddress(from)
-			if err != nil {
-				return err
-			}
-			addr[0] = map[byte]byte{1: 0, 4: 1, 3: 2}[addr[0]]
-			frame := binary.BigEndian.AppendUint16(addr, uint16(len(data)))
-			frame = append(frame, data...)
-			writes.Lock()
-			defer writes.Unlock()
-			return writeAll(c, frame)
-		}); err != nil {
-			return err
-		}
-	}
-}
-func readUOTAddress(r io.Reader) (string, error) {
-	var kind [1]byte
-	if _, err := io.ReadFull(r, kind[:]); err != nil {
-		return "", err
-	}
-	mapped, ok := map[byte]byte{0: 1, 1: 4, 2: 3}[kind[0]]
-	if !ok {
-		return "", errors.New("invalid UoT address type")
-	}
-	return readAddress(io.MultiReader(bytes.NewReader([]byte{mapped}), r))
 }

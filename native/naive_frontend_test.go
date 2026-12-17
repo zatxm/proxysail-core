@@ -202,7 +202,7 @@ func TestNaiveFrontendCapacity(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { <-release; w.WriteHeader(200) }))
 	defer backend.Close()
 	r := naiveFrontendServer(t, backend.URL)
-	p := r.config.Inbounds[0].naiveFrontend
+	p := r.config.Inbounds[0].webFrontend
 	var workers sync.WaitGroup
 	for range 32 {
 		workers.Go(func() { p.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "https://website.test/", nil)) })
@@ -251,12 +251,12 @@ func TestNaiveFrontendTruncatedResponse(t *testing.T) {
 
 func TestNaiveFrontendConfig(t *testing.T) {
 	for _, address := range []string{"http://127.0.0.1:8080", "https://example.com/site", "http://[::1]:8000/"} {
-		if _, err := parseNaiveFrontend("naive", address); err != nil {
+		if _, err := (Inbound{Type: "naive", NaiveFrontend: address}).frontendTarget(); err != nil {
 			t.Fatal(address, err)
 		}
 	}
 	for _, address := range []string{"file:///etc/passwd", "http:///empty", "https://user:secret@website.test", "https://website.test/?secret=1", "https://website.test/#fragment", "http://127.0.0.1:0", "http://127.0.0.1:65536"} {
-		if _, err := parseNaiveFrontend("naive", address); err == nil {
+		if _, err := (Inbound{Type: "naive", NaiveFrontend: address}).frontendTarget(); err == nil {
 			t.Fatal("accepted invalid frontend", address)
 		}
 	}

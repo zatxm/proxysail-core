@@ -187,6 +187,7 @@ func (r *Runtime) readVMessLegacy(c io.Reader, tag string, auth [16]byte, now in
 	if err != nil {
 		return q, err
 	}
+	q.authUser = user.name
 	q.legacy = true
 	var nonce [32]byte
 	copy(nonce[:16], q.iv[:])

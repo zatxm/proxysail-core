@@ -235,7 +235,7 @@ func (p *genericMuxClient) acquire(ctx context.Context) (*genericMuxEntry, error
 		pending := &genericMuxOpening{done: make(chan struct{}), cancel: cancel}
 		p.opening = pending
 		p.mu.Unlock()
-		raw, err := p.runtime.dialOutbound(context.WithValue(child, genericMuxBypassKey{}, p.outbound.Tag), p.outbound.Tag, "tcp", genericMuxAddress)
+		raw, err := p.runtime.dialOutboundConn(context.WithValue(child, genericMuxBypassKey{}, p.outbound.Tag), p.outbound.Tag, "tcp", genericMuxAddress, true)
 		var session genericMuxSession
 		if err == nil {
 			stop := context.AfterFunc(child, func() { raw.Close() })

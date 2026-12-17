@@ -96,9 +96,12 @@ type TLSOptions struct {
 type Inbound struct {
 	Multiplex MultiplexOptions `json:"multiplex,omitzero"`
 	ListenOptions
-	QUICCongestionControl string `json:"quic_congestion_control,omitempty"`
-	NaiveFrontend         string `json:"naive_frontend,omitempty"`
-	naiveFrontend         *naiveFrontend
+	QUICCongestionControl string                    `json:"quic_congestion_control,omitempty"`
+	Fallback              *TrojanFallback           `json:"fallback,omitempty"`
+	FallbackForALPN       map[string]TrojanFallback `json:"fallback_for_alpn,omitempty"`
+	NaiveFrontend         string                    `json:"naive_frontend,omitempty"`
+	Masquerade            *HY2Masquerade            `json:"masquerade,omitempty"`
+	webFrontend           *webFrontend
 	Destinations          []ShadowsocksDestination `json:"destinations,omitempty"`
 	sudokuAccount         *sudokuAccount
 	Sudoku                *SudokuOptions `json:"sudoku,omitempty"`
@@ -211,6 +214,7 @@ type Outbound struct {
 	AuthenticatedLength bool                      `json:"authenticated_length,omitempty"`
 	HTTPVersion         int                       `json:"http_version,omitempty"`
 	BrookOptions
+	UDPOverTCPVersion         uint8             `json:"udp_over_tcp_version,omitempty"`
 	DomainResolver            resolverReference `json:"domain_resolver,omitempty"`
 	Outbounds                 []string          `json:"outbounds,omitempty"`
 	Default                   string            `json:"default,omitempty"`
@@ -490,6 +494,9 @@ func (c Config) validate() error {
 				return errors.New("VMess padding and authenticated_length require an AEAD body cipher")
 			}
 		}
+		if err := o.validateUOT(); err != nil {
+			return fmt.Errorf("outbound %s: %w", o.Tag, err)
+		}
 		if err := o.BrookOptions.validate(o.Type, o.Password, o.Transport, o.TLS.Enabled); err != nil {
 			return err
 		}
@@ -519,7 +526,17 @@ func (c Config) validate() error {
 			return errors.New("Vision cannot use secondary Shadowsocks encryption")
 		}
 		if o.Network != "" && o.Type != "mieru" {
-			return errors.New("outbound network requires Mieru")
+			switch o.Type {
+			case "shadowsocks", "socks", "vmess", "vless", "trojan", "tuic", "hysteria2", "anytls":
+				if o.Network != "tcp" && o.Network != "udp" {
+					return errors.New("outbound network must be tcp or udp")
+				}
+				if o.Network == "udp" && o.Type == "socks" && (o.Version == "4" || o.Version == "4a") {
+					return errors.New("SOCKS4 does not support UDP")
+				}
+			default:
+				return errors.New("network is unsupported for this outbound")
+			}
 		}
 		if err := o.MieruOptions.validate(o.Type, o.Network, o.TLS, o.MTU); err != nil {
 			return err
@@ -636,8 +653,10 @@ func (c Config) validate() error {
 				return errors.New("SSH password, private key or interactive answers required")
 			}
 		}
-		if o.Type == "socks" && o.Version != "" && o.Version != "4" && o.Version != "5" {
-			return errors.New("SOCKS version must be 5")
+		if o.Type == "socks" {
+			if err := o.validateSOCKS(); err != nil {
+				return err
+			}
 		}
 		if o.Type == "snell" {
 			if err := validateSnell(o.Version, o.Password, o.SnellMode, o.Obfs, o.ObfsParam); err != nil {
@@ -736,12 +755,6 @@ func (c Config) validate() error {
 			if _, err := vmessSecurity(o.Security); err != nil {
 				return err
 			}
-		}
-		if o.Type == "socks" && (len(o.Username) > 255 || len(o.Password) > 255) {
-			return errors.New("SOCKS credentials cannot exceed 255 bytes")
-		}
-		if o.Type == "socks" && (o.Username == "") != (o.Password == "") {
-			return errors.New("SOCKS authentication requires both username and password")
 		}
 		if o.Type == "relay" && (len(o.Username) > 255 || len(o.Password) > 255) {
 			return errors.New("Relay credentials cannot exceed 255 bytes")
@@ -842,8 +855,14 @@ func (c Config) validate() error {
 		if in.Type == "masque" && !in.endpoint && len(in.Users) == 0 && in.TLS.ClientAuthentication != "require-and-verify" {
 			return errors.New("MASQUE authenticated users required")
 		}
+		if err := in.validateTrojanFallback(); err != nil {
+			return err
+		}
 		if err := in.Shadowsocks.validate(in.Type); err != nil {
 			return err
+		}
+		if in.UDPOverTCP && in.Type != "brook" && in.Type != "naive" {
+			return errors.New("udp_over_tcp is an outbound option")
 		}
 		if err := in.BrookOptions.validate(in.Type, in.Password, in.Transport, in.TLS.Enabled); err != nil {
 			return err
@@ -978,7 +997,7 @@ func (c Config) validate() error {
 		if err := validateNaiveCongestion(in.Type, in.QUICCongestionControl, in.Network != "tcp", true); err != nil {
 			return err
 		}
-		if _, err := parseNaiveFrontend(in.Type, in.NaiveFrontend); err != nil {
+		if _, err := in.frontendTarget(); err != nil {
 			return err
 		}
 		if err := in.Transport.validateFor(in.Type); err != nil {

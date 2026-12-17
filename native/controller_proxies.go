@@ -158,8 +158,25 @@ func (c *controller) proxyInfo(name string) map[string]any {
 		return nil
 	}
 	o := c.r.outbounds[name]
-	udp := slices.Contains([]string{"direct", "socks", "shadowsocks", "shadowsocksr", "vmess", "vless", "trojan", "sudoku", "hysteria", "hysteria2", "tuic", "snell", "wireguard", "tailscale", "masque", "openconnect", "trusttunnel", "brook", "mieru", "anytls", "relay"}, o.Type) || name == "DIRECT"
-	result := map[string]any{"name": name, "id": name, "type": kind, "history": []controllerDelay{}, "extra": map[string]any{}, "alive": true, "udp": udp, "uot": o.Type == "sudoku", "xudp": false, "tfo": false, "mptcp": false, "smux": o.Multiplex.Enabled, "interface": "", "routing-mark": 0, "provider-name": "", "dialer-proxy": o.Detour}
+	udp := name == "DIRECT" || o.PacketEncoding == "stream" || o.UDPOverTCP
+	switch o.Type {
+	case "socks":
+		udp = !o.socks4()
+	case "snell":
+		udp = snellVersion(o.Version) >= 3
+	case "shadowsocks":
+		udp = udp || (o.plugin == nil || o.plugin.kcp == nil && o.plugin.cloak == nil) &&
+			o.Transport.Type != "quic" && o.Transport.Type != "mkcp" && !o.Transport.xhttp3(o.TLS)
+	case "direct", "ssh", "shadowsocksr", "vmess", "vless", "trojan", "sudoku", "hysteria", "hysteria2", "tuic", "juicity", "wireguard", "tailscale", "masque", "openconnect", "trusttunnel", "brook", "mieru", "anytls", "relay":
+		udp = true
+	}
+	result := map[string]any{
+		"name": name, "id": name, "type": kind, "history": []controllerDelay{}, "extra": map[string]any{}, "alive": true,
+		"udp": udp, "uot": o.UDPOverTCP || o.Type == "sudoku" || o.Type == "anytls",
+		"xudp": o.PacketEncoding == "xudp" || o.Type == "vless" && o.Flow != "" && o.PacketEncoding == "",
+		"tfo":  o.TCPFastOpen, "mptcp": o.TCPMultiPath, "smux": o.Multiplex.Enabled,
+		"interface": o.BindInterface, "routing-mark": uint32(o.RoutingMark), "provider-name": "", "dialer-proxy": o.Detour,
+	}
 	if members := c.members(name); members != nil {
 		result["all"] = members
 		result["now"] = c.selected(name)

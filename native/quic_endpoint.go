@@ -278,7 +278,7 @@ func (e *quicEndpoint) Close() error {
 	return nil
 }
 func dialQUIC(ctx, parent context.Context, raw net.Conn, config *tls.Config, options ...quicOptions) (*quicConn, error) {
-	if config == nil || len(config.NextProtos) == 0 {
+	if config == nil || len(config.NextProtos) == 0 && (len(options) == 0 || !options[0].tuicWithoutALPN) {
 		raw.Close()
 		return nil, errors.New("QUIC client requires TLS and ALPN")
 	}

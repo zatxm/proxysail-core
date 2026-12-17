@@ -299,8 +299,8 @@ func (r *Runtime) newHTTPServer(in Inbound) *http.Server {
 		server.Handler = r.xhttpServers[in.Tag]
 		return server
 	}
-	if in.Type == "trusttunnel" || in.Type == "naive" {
-		protocols.SetHTTP1(in.naiveFrontend != nil)
+	if in.Type == "trusttunnel" || in.Type == "naive" || in.Type == "http" && in.HTTPVersion == 2 {
+		protocols.SetHTTP1(in.webFrontend != nil)
 		server.Handler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) { r.serveTrustHTTP(in, w, req) })
 		return server
 	}

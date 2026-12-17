@@ -164,6 +164,9 @@ func (r *Runtime) serveRelay(in Inbound, c net.Conn, q request) error {
 		_ = c.SetDeadline(time.Time{})
 		return r.serveRelayBind(in, c, request)
 	}
+	if len(in.Users) > 0 {
+		q.metadata.AuthUser = request.username
+	}
 	q.address = request.address
 	if request.udp {
 		q.network = "udp"

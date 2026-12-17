@@ -17,8 +17,11 @@ func validatePacketAddr(encoding, kind string, server bool) error {
 	if encoding == "" {
 		return nil
 	}
+	if !server && encoding == "xudp" && (kind == "vmess" || kind == "vless") {
+		return nil
+	}
 	if encoding != "stream" {
-		return errors.New("packet_encoding must be stream")
+		return errors.New("packet_encoding must be stream or a supported VMess/VLESS outbound encoding")
 	}
 	switch kind {
 	case "vmess", "vless", "trojan", "shadowsocks", "socks":
@@ -142,7 +145,7 @@ func (r *Runtime) dialPacketAddr(ctx context.Context, tag, address string) (net.
 			return nil, err
 		}
 	}
-	conn, err := r.dialOutbound(ctx, tag, "tcp", packetAddrDestination)
+	conn, err := r.dialOutboundConn(ctx, tag, "tcp", packetAddrDestination, true)
 	if err != nil {
 		return nil, err
 	}
@@ -150,10 +153,13 @@ func (r *Runtime) dialPacketAddr(ctx context.Context, tag, address string) (net.
 }
 
 func (r *Runtime) servePacketAddr(conn net.Conn, q request) error {
+	return r.serveAddressedPackets(conn, q, &packetAddrConn{Conn: conn})
+}
+
+func (r *Runtime) serveAddressedPackets(conn net.Conn, q request, packets addressedUDP) error {
 	defer conn.Close()
 	flows := newUDPFlows(r)
 	defer flows.Close()
-	packets := &packetAddrConn{Conn: conn}
 	q.network = "udp"
 	buffer := packetBuffers.Get().([]byte)
 	defer packetBuffers.Put(buffer)
@@ -161,6 +167,9 @@ func (r *Runtime) servePacketAddr(conn net.Conn, q request) error {
 		_ = conn.SetReadDeadline(time.Now().Add(r.udpTimeoutFor(q.inbound, udpTimeout)))
 		n, address, err := packets.readPacket(buffer)
 		if err != nil {
+			return err
+		}
+		if err := validAddress(address); err != nil {
 			return err
 		}
 		q.address = address

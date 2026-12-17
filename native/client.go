@@ -136,12 +136,21 @@ func (r *Runtime) directWithOptions(ctx context.Context, options DialOptions, ne
 }
 
 func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string) (net.Conn, error) {
+	return r.dialOutboundConn(ctx, tag, network, address, false)
+}
+
+// A network restriction applies to the payload. A UDP-only node can still
+// carry that payload over an internal TCP stream (UoT, PacketAddr or mux).
+func (r *Runtime) dialOutboundConn(ctx context.Context, tag, network, address string, carrier bool) (net.Conn, error) {
 	if err := r.ctx.Err(); err != nil {
 		return nil, net.ErrClosed
 	}
 	o, exists := r.outbounds[tag]
 	if !exists {
 		return nil, fmt.Errorf("unknown outbound %q", tag)
+	}
+	if !carrier && o.Type != "mieru" && o.Network != "" && o.Network != network {
+		return nil, fmt.Errorf("outbound %s does not allow %s: %w", tag, network, ErrRejected)
 	}
 	if policy, _ := ctx.Value(networkRouteKey{}).(*NetworkOptions); policy != nil && o.Type != "direct" && r.groups[tag] == nil {
 		ctx = context.WithValue(ctx, networkRouteKey{}, (*NetworkOptions)(nil))
@@ -164,6 +173,13 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 		options := o.DomainResolver.options()
 		ctx = context.WithValue(ctx, dnsBootstrapKey{}, options.Server)
 		ctx = context.WithValue(ctx, dnsQueryOptionsKey{}, options)
+	}
+	if network == "udp" && o.UDPOverTCP && (o.Type == "shadowsocks" || o.Type == "socks") {
+		conn, err := r.dialOutboundConn(ctx, tag, "tcp", uotDestination(o.UDPOverTCPVersion), true)
+		if err != nil {
+			return nil, err
+		}
+		return openUOT(ctx, conn, address, o.UDPOverTCPVersion)
 	}
 	if network == "udp" && o.PacketEncoding == "stream" {
 		return r.dialPacketAddr(ctx, tag, address)
@@ -221,8 +237,8 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 	if o.Type == "ssh" {
 		return r.sshDial(ctx, o, network, address)
 	}
-	if o.Type == "naive" {
-		return r.trustClients[tag].dialNaive(ctx, network, address)
+	if o.Type == "naive" || o.Type == "http" && o.HTTPVersion == 2 {
+		return r.trustClients[tag].dialHTTPConnect(ctx, network, address)
 	}
 	if o.Type == "openconnect" {
 		return r.ocClients[tag].dial(ctx, network, address)
@@ -247,6 +263,9 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 	}
 	if o.Type == "sudoku" && o.Multiplex.Enabled && !o.Multiplex.generic(o.Type) && network == "tcp" {
 		return r.sudokuMuxClients[tag].dial(ctx, address)
+	}
+	if network == "udp" && o.PacketEncoding == "xudp" && o.Flow == "" {
+		return r.proxyMuxClients[tag].dial(ctx, network, address)
 	}
 	if o.Type == "vless" && o.Flow != "" && network == "udp" {
 		_, port, e := net.SplitHostPort(address)
@@ -287,6 +306,9 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 				return r.brookPacketClient(ctx, o, address)
 			}
 		case "socks":
+			if o.socks4() {
+				return nil, errors.New("SOCKS4 only supports TCP CONNECT")
+			}
 			return r.socksPacketClient(ctx, o, address)
 		case "shadowsocks":
 			return r.ssPacketClient(ctx, o, address)
@@ -316,7 +338,9 @@ func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string
 	case "brook":
 		conn, err = brookClient(conn, o, address, network == "udp", &r.replay)
 	case "socks":
-		if err = socksAuthenticate(conn, o.Username, o.Password); err == nil {
+		if o.socks4() {
+			err = r.socks4Request(ctx, conn, o, address)
+		} else if err = socksAuthenticate(conn, o.Username, o.Password); err == nil {
 			_, err = socksRequest(conn, 1, address)
 		}
 	case "http":

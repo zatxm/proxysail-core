@@ -7,6 +7,7 @@ import (
 )
 
 type quicOptions struct {
+	tuicWithoutALPN                         bool
 	datagramLimit                           int
 	discoverMTU                             bool
 	packetSize                              int

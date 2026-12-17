@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,6 +25,7 @@ type quicProxyClient struct {
 	current  *quicProxySession
 }
 type quicProxySession struct {
+	authUser        string // Published once, before closing the server authentication channel.
 	version         byte
 	hy1Control      *quicStream
 	hy1Associations map[uint32]bool
@@ -140,7 +142,22 @@ func (p *quicProxyClient) handshake(ctx context.Context, cfg *tls.Config, option
 		if o.Type == "hysteria" && o.Obfs != "" {
 			raw = &xplusConn{Conn: raw, password: string(o.Obfs)}
 		}
-		return dialQUIC(ctx, p.runtime.ctx, raw, cfg, options)
+		conn, err := dialQUIC(ctx, p.runtime.ctx, raw, cfg, options)
+		// Some TUIC servers omit ALPN entirely. Only retry a default h3
+		// offer rejected for that reason, on the same IP, before TUIC auth.
+		if err == nil || o.Type != "tuic" || len(o.TLS.ALPN) != 0 || ctx.Err() != nil ||
+			!strings.HasSuffix(err.Error(), "tls: server did not select an ALPN protocol") {
+			return conn, err
+		}
+		raw, err = p.runtime.hysteriaEndpoint(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		legacy := cloneTLSConfig(cfg)
+		legacy.NextProtos = nil
+		retry := options
+		retry.tuicWithoutALPN = true
+		return dialQUIC(ctx, p.runtime.ctx, raw, legacy, retry)
 	}
 	if _, err := netip.ParseAddr(o.Server); err == nil || o.Detour != "" || o.Protocol == "faketcp" {
 		return dial(ctx, o)
@@ -435,8 +452,14 @@ func (r *Runtime) serveQUICProxy(in Inbound, c *quicConn) error {
 	active.Add(1)
 	go func() {
 		defer active.Done()
-		timer := time.NewTimer(handshakeTimeout)
-		defer timer.Stop()
+		// Website visitors never authenticate. Their sessions follow the QUIC
+		// idle timeout, while proxy streams still require authentication.
+		var timeout <-chan time.Time
+		if in.webFrontend == nil {
+			timer := time.NewTimer(handshakeTimeout)
+			defer timer.Stop()
+			timeout = timer.C
+		}
 		select {
 		case <-authenticated:
 			if s.kind == "juicity" {
@@ -444,7 +467,7 @@ func (r *Runtime) serveQUICProxy(in Inbound, c *quicConn) error {
 			} else {
 				s.receivePackets(r, in)
 			}
-		case <-timer.C:
+		case <-timeout:
 			c.cancel()
 		case <-c.ctx.Done():
 		}
@@ -483,7 +506,7 @@ func (s *quicProxySession) serveStream(r *Runtime, in Inbound, stream *quicStrea
 			return e
 		}
 		if kind == 1 {
-			return serveHY2Auth(s.conn, in, stream, auth, once, false)
+			return serveHY2Auth(s.conn, in, stream, auth, once, s)
 		}
 		if kind != 0x401 {
 			return errors.New("invalid HY2 request")
@@ -515,6 +538,7 @@ func (s *quicProxySession) serveStream(r *Runtime, in Inbound, stream *quicStrea
 		if _, e := io.ReadFull(stream, body[:]); e != nil {
 			return e
 		}
+		var user string
 		valid := 0
 		for _, u := range in.Users {
 			uuid, _ := parseUUID(u.UUID)
@@ -522,13 +546,16 @@ func (s *quicProxySession) serveStream(r *Runtime, in Inbound, stream *quicStrea
 			if e != nil {
 				return e
 			}
-			valid |= subtle.ConstantTimeCompare(uuid[:], body[:16]) & subtle.ConstantTimeCompare(expected, body[16:])
+			if subtle.ConstantTimeCompare(uuid[:], body[:16])&subtle.ConstantTimeCompare(expected, body[16:]) == 1 {
+				valid = 1
+				user = u.Name
+			}
 		}
 		if valid != 1 {
 			s.conn.cancel()
 			return errors.New("TUIC authentication rejected")
 		}
-		once.Do(func() { close(auth) })
+		once.Do(func() { s.authUser = user; close(auth) })
 		return nil
 	}
 	if e := waitQUICAuth(s.conn.ctx, auth); e != nil {
@@ -583,8 +610,13 @@ func waitQUICAuth(ctx context.Context, ch <-chan struct{}) error {
 		return errors.New("QUIC authentication timeout")
 	}
 }
+func (s *quicProxySession) routeRequest(r *Runtime, tag, network, address string) request {
+	return request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: network, inbound: tag,
+		source: s.conn.remote.String(), address: address, metadata: Metadata{AuthUser: s.authUser}}
+}
+
 func (s *quicProxySession) relayTCP(r *Runtime, in Inbound, stream *quicStream, address string, respond bool) error {
-	remote, e := r.routeDial(s.conn.ctx, request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: "tcp", inbound: in.Tag, source: s.conn.remote.String(), address: address})
+	remote, e := r.routeDial(s.conn.ctx, s.routeRequest(r, in.Tag, "tcp", address))
 	if respond {
 		status, message := byte(0), ""
 		if e != nil {
@@ -787,7 +819,7 @@ func (s *quicProxySession) handlePacketFlows(r *Runtime, in Inbound, flows *udpF
 			return errors.New("unknown HY1 UDP association")
 		}
 	}
-	q := request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: "udp", inbound: in.Tag, source: s.conn.remote.String(), address: address}
+	q := s.routeRequest(r, in.Tag, "udp", address)
 	return flows.send(strconv.FormatUint(uint64(id), 10)+"/"+address, q, payload, func(data []byte, source string) error { return s.sendPacket(id, source, data, stream) })
 }
 

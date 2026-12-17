@@ -3,10 +3,8 @@ package native
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -112,7 +110,7 @@ func (r *Runtime) serveProtocol(in Inbound, conn net.Conn, source string) error 
 		if err != nil {
 			return err
 		}
-		if peek[0] == 5 {
+		if peek[0] == 4 || peek[0] == 5 {
 			kind = "socks"
 		} else {
 			kind = "http"
@@ -199,26 +197,12 @@ func (r *Runtime) serveProtocol(in Inbound, conn net.Conn, source string) error 
 		if in.Shadowsocks != nil && in.Shadowsocks.Enabled {
 			stream = newSSConn(c, r.keys["in:"+in.Tag], &r.replay)
 		}
-		var hash [58]byte
-		if _, err := io.ReadFull(stream, hash[:]); err != nil {
+		account, valid, err := readTrojanUser(&in, c, stream)
+		if err != nil {
 			return err
 		}
-		if string(hash[56:]) != "\r\n" {
-			return errors.New("invalid Trojan authentication delimiter")
-		}
-		valid := 0
-		var account User
-		for _, user := range in.Users {
-			sum := sha256.Sum224([]byte(user.Password))
-			expected := []byte(hex.EncodeToString(sum[:]))
-			match := subtle.ConstantTimeCompare(hash[:56], expected)
-			valid |= match
-			if match == 1 {
-				account = user
-			}
-		}
-		if valid != 1 {
-			return errors.New("Trojan authentication rejected")
+		if !valid {
+			return r.serveTrojanFallback(&in, c)
 		}
 		var command [1]byte
 		if _, err := io.ReadFull(stream, command[:]); err != nil {
@@ -362,10 +346,13 @@ func validUser(users []User, username, password string) bool {
 	return valid == 1
 }
 
-func (r *Runtime) serveSOCKS(in Inbound, c net.Conn, q request) error {
+func (r *Runtime) serveSOCKS(in Inbound, c *bufferedConn, q request) error {
 	var greeting [2]byte
 	if _, err := io.ReadFull(c, greeting[:]); err != nil {
 		return err
+	}
+	if greeting[0] == 4 {
+		return r.serveSOCKS4(in, c, q, greeting[1])
 	}
 	if greeting[0] != 5 || greeting[1] == 0 {
 		return errors.New("invalid SOCKS greeting")
@@ -412,6 +399,7 @@ func (r *Runtime) serveSOCKS(in Inbound, c net.Conn, q request) error {
 			_ = writeAll(c, []byte{1, 1})
 			return errors.New("SOCKS authentication rejected")
 		}
+		q.metadata.AuthUser = string(user)
 		if err := writeAll(c, []byte{1, 0}); err != nil {
 			return err
 		}
@@ -499,6 +487,7 @@ func (r *Runtime) serveHTTP(in Inbound, c *bufferedConn, q request) error {
 			_ = writeAll(c, []byte("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"ProxySail\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
 			return errors.New("HTTP proxy authentication rejected")
 		}
+		q.metadata.AuthUser = username
 	}
 	if req.Method == http.MethodConnect {
 		if observer := r.requestLogger.Load(); observer != nil {

@@ -7,7 +7,7 @@ ProxySail Core is a lightweight networking tool that provides proxy client and s
 ## Features
 
 - **Client and server in one executable.** Choose the role in your configuration. You can run multiple inbounds and outbounds at the same time.
-- **Multiple protocols.** Shadowsocks, VMess, VLESS, Trojan, Hysteria, Hysteria2, TUIC, SOCKS5, HTTP/HTTPS, WireGuard, SSH, Brook, and more.
+- **Multiple protocols.** Shadowsocks, VMess, VLESS, Trojan, Hysteria, Hysteria2, TUIC, SOCKS4/4a, SOCKS5, HTTP/HTTPS, WireGuard, SSH, Brook, and more.
 - **Policy-based routing.** Proxy, allow direct connections, or reject traffic based on domains, IP addresses, ports, and rule sets. Proxy groups are supported.
 - **DNS management.** UDP, TCP, encrypted DNS, FakeIP, caching, and domain-specific resolution.
 - **TUN mode.** Route system traffic without configuring each application separately.
@@ -63,6 +63,16 @@ The example provides SOCKS5 and HTTP proxies on `127.0.0.1:1080`. Set your appli
 Press `Ctrl+C` to stop. Configure each application’s proxy manually or use [TUN mode](docs/tun.md) for system traffic.
 
 ## Run as a server
+
+On Linux with systemd, run the interactive installer in Bash.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/scripts/install-server.sh)
+```
+
+The installer uses the local Core binary when available or downloads and verifies a GitHub release. Select one or more protocols and press Enter to accept a random available port for each. TLS protocols share one certificate. The installer starts and enables `proxysail-core.service` and saves the configuration in `/etc/proxysail-core/`. Keep the printed client JSON private.
+
+### Manual setup
 
 Copy the [server example](examples/independent-server.json), set the protocol, listening address, port, and password, then check and run the configuration.
 

@@ -20,6 +20,7 @@ import (
 )
 
 type vmessUser struct {
+	name    string
 	command [16]byte
 	id      [16]byte
 	legacy  bool
@@ -102,6 +103,7 @@ func vmessSecurity(value string) (byte, error) {
 }
 
 type vmessRequest struct {
+	authUser                             string
 	iv, key                              [16]byte
 	response, options, security, command byte
 	address                              string
@@ -254,6 +256,7 @@ func (r *Runtime) readVMessRequest(c io.Reader, tag string) (vmessRequest, error
 	if err := r.replay.add(&ssKey{master: selected.command[:]}, auth[:]); err != nil {
 		return q, errors.New("VMess authentication replay")
 	}
+	q.authUser = selected.name
 	return q, nil
 }
 
@@ -618,6 +621,7 @@ func (r *Runtime) serveVMess(in Inbound, c net.Conn, request request) error {
 	if err != nil {
 		return err
 	}
+	request.metadata.AuthUser = q.authUser
 	stream := newVMessConn(c, q, false)
 	if q.command == 3 {
 		if err := stream.startResponse(); err != nil {

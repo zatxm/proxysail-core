@@ -44,7 +44,7 @@ func appendAddress(dst []byte, address string) ([]byte, error) {
 		return nil, err
 	}
 	port, err := strconv.ParseUint(portText, 10, 16)
-	if err != nil || port == 0 && address != packetAddrDestination {
+	if err != nil || port == 0 && address != packetAddrDestination && address != uotV1Destination && address != uotV2Destination {
 		return nil, errors.New("destination port must be 1-65535")
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {
@@ -81,21 +81,25 @@ func readAddress(r io.Reader) (string, error) {
 	if _, err := io.ReadFull(r, kind[:]); err != nil {
 		return "", err
 	}
-	atyp := kind[0]
+	return readAddressBody(r, kind[0])
+}
+
+func readAddressBody(r io.Reader, atyp byte) (string, error) {
 	var raw []byte
-	switch kind[0] {
+	switch atyp {
 	case 1:
 		raw = make([]byte, 4)
 	case 4:
 		raw = make([]byte, 16)
 	case 3:
-		if _, err := io.ReadFull(r, kind[:]); err != nil {
+		var size [1]byte
+		if _, err := io.ReadFull(r, size[:]); err != nil {
 			return "", err
 		}
-		if kind[0] == 0 {
+		if size[0] == 0 {
 			return "", errors.New("empty destination domain")
 		}
-		raw = make([]byte, int(kind[0]))
+		raw = make([]byte, int(size[0]))
 	default:
 		return "", errors.New("invalid address type")
 	}

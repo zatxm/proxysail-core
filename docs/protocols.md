@@ -30,7 +30,7 @@
 | Lua | [客户端](../examples/independent-lua-client.json) |
 | ShadowTLS | [v1](../examples/independent-shadowtls1-client.json)、[v2](../examples/independent-shadowtls2-client.json)、[v3](../examples/independent-shadowtls3-client.json) |
 
-SOCKS5、HTTP/HTTPS及Mixed入站可提供本地代理；AnyTLS等其他类型和可用算法由`proxysail-core protocols`列出。
+SOCKS4/4a、SOCKS5、HTTP/HTTPS 及 Mixed 入站可提供本地代理。参阅[SOCKS 版本和 UDP 转发](client-server.md#socks-版本和-udp-转发)、[按用户分流](client-server.md#按用户分流)及 [Trojan 网站回落](client-server.md#trojan-网站回落)。AnyTLS 等其他类型和可用算法由 `proxysail-core protocols` 列出。
 
 ## AnyTLS
 

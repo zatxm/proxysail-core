@@ -21,6 +21,22 @@ deb="$packages/proxysail-core_${version}_$arch.deb"
 dpkg-deb -x "$deb" "$stage"
 cmp examples/independent-client.json "$stage/$example"
 python3 tests/check-release.py "$stage/usr/bin/proxysail-core" "$version"
+# Exercise the same process substitution as the curl one-liner without a live download.
+printf '1,2,3\n\n\n\nsite.example\n30\n' | bash <(cat scripts/install-server.sh) \
+  --binary "$stage/usr/bin/proxysail-core" --host 127.0.0.1 --output "$stage/profiles" > "$stage/client.json"
+cmp "$stage/client.json" "$stage/profiles/client.json"
+python3 - "$stage/profiles" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+ss, hy, trojan = json.loads((root / 'server.json').read_text())['inbounds']
+client = json.loads((root / 'client.json').read_text())['outbounds'][1]
+assert ss['method'] == 'xchacha20-ietf-poly1305'
+assert hy['tls'] == trojan['tls']
+assert hy['masquerade'] == {'type': 'proxy', 'proxy': {'url': 'https://site.example', 'rewriteHost': True}}
+assert client['server'] == '127.0.0.1' and client['tls']['server_name'] == 'site.example'
+assert client['password'] == hy['users'][0]['password'] and client['tls']['certificate_sha256']
+PY
 portable="proxysail-core-$version-linux-$arch"
 tar -xzf "$packages/$portable.tar.gz" -C "$stage"
 cmp "$stage/$portable/bin/proxysail-core" "$stage/usr/bin/proxysail-core"

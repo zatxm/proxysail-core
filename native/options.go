@@ -61,6 +61,17 @@ func normalizeOptionLists(v any, t reflect.Type) any {
 		return v
 	case reflect.Struct:
 		if m, ok := v.(map[string]any); ok {
+			if t == reflect.TypeFor[Outbound]() {
+				normalizeUOT(m)
+				if list, ok := m["network"].([]any); ok && m["type"] != "mieru" {
+					switch {
+					case len(list) == 1:
+						m["network"] = list[0]
+					case len(list) == 2 && (list[0] == "tcp" && list[1] == "udp" || list[0] == "udp" && list[1] == "tcp"):
+						delete(m, "network")
+					}
+				}
+			}
 			for i := 0; i < t.NumField(); i++ {
 				f := t.Field(i)
 				if !f.IsExported() {

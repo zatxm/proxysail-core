@@ -53,7 +53,7 @@ func udpCarrier(c net.Conn) addressedUDP {
 		case *icmpErrorConn:
 			c = v.Conn
 		case *streamPacketConn:
-			if v.trojan {
+			if v.trojan || v.uotAddressed {
 				return v
 			}
 			return nil
@@ -65,6 +65,9 @@ func udpCarrier(c net.Conn) addressedUDP {
 }
 
 func multiTargetUDP(o Outbound) bool {
+	if o.UDPOverTCP && o.Type != "brook" {
+		return o.UDPOverTCPVersion == 1
+	}
 	if o.PacketEncoding == "stream" {
 		return true
 	}

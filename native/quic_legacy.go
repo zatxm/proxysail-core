@@ -44,6 +44,7 @@ func (s *quicProxySession) serveTUIC4Auth(in Inbound, stream *quicStream, auth c
 	if _, e := io.ReadFull(stream, h[:]); e != nil {
 		return e
 	}
+	var user string
 	valid := 0
 	for _, u := range in.Users {
 		token := u.Token
@@ -51,13 +52,16 @@ func (s *quicProxySession) serveTUIC4Auth(in Inbound, stream *quicStream, auth c
 			token = u.Password
 		}
 		expected := blake3Sum([]byte(token))
-		valid |= subtle.ConstantTimeCompare(h[:], expected[:])
+		if subtle.ConstantTimeCompare(h[:], expected[:]) == 1 {
+			valid = 1
+			user = u.Name
+		}
 	}
 	if valid != 1 {
 		s.conn.cancel()
 		return errors.New("TUIC4 authentication rejected")
 	}
-	once.Do(func() { close(auth) })
+	once.Do(func() { s.authUser = user; close(auth) })
 	return nil
 }
 func decodeTUIC4Packet(b []byte) (id uint32, pid uint16, index, count byte, address string, payload []byte, err error) {
@@ -289,9 +293,13 @@ func (s *quicProxySession) serveHY1Stream(r *Runtime, in Inbound, q *quicStream,
 		if e != nil {
 			return e
 		}
+		var user string
 		valid := 0
 		for _, u := range in.Users {
-			valid |= subtle.ConstantTimeCompare([]byte(password), []byte(u.Password))
+			if subtle.ConstantTimeCompare([]byte(password), []byte(u.Password)) == 1 {
+				valid = 1
+				user = u.Name
+			}
 		}
 		if in.Password != "" {
 			valid |= subtle.ConstantTimeCompare([]byte(password), []byte(in.Password))
@@ -308,7 +316,7 @@ func (s *quicProxySession) serveHY1Stream(r *Runtime, in Inbound, q *quicStream,
 		if e = writeAll(q, hy1Text(b, "")); e != nil {
 			return e
 		}
-		once.Do(func() { close(auth) })
+		once.Do(func() { s.authUser = user; close(auth) })
 		q.SetDeadline(time.Time{})
 		io.Copy(io.Discard, q)
 		s.conn.cancel()
@@ -356,7 +364,7 @@ func (s *quicProxySession) serveHY1Stream(r *Runtime, in Inbound, q *quicStream,
 	if udp[0] != 0 {
 		return errors.New("invalid HY1 network")
 	}
-	remote, e := r.routeDial(s.conn.ctx, request{origin: r.socketOrigin(s.conn.remote, s.conn.local), network: "tcp", inbound: in.Tag, source: s.conn.remote.String(), address: address})
+	remote, e := r.routeDial(s.conn.ctx, s.routeRequest(r, in.Tag, "tcp", address))
 	if e != nil {
 		hy1Response(q, false, 0, "connection failed")
 		return e

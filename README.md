@@ -7,7 +7,7 @@
 ## 功能
 
 - **一个程序，两种角色**：通过配置选择客户端或服务端，也可以同时运行多个入站和出站。
-- **多种协议**：Shadowsocks、VMess、VLESS、Trojan、Hysteria、Hysteria2、TUIC、SOCKS5、HTTP/HTTPS、WireGuard、SSH、Brook等。
+- **多种协议**：Shadowsocks、VMess、VLESS、Trojan、Hysteria、Hysteria2、TUIC、SOCKS4/4a、SOCKS5、HTTP/HTTPS、WireGuard、SSH、Brook等。
 - **路由分流**：按域名、IP、端口和规则集选择代理、直连或拒绝，支持代理分组。
 - **DNS管理**：UDP、TCP、加密DNS、FakeIP、缓存和分域解析。
 - **TUN模式**：接管系统流量，无需逐个应用设置代理。
@@ -63,6 +63,16 @@ proxysail-core client -c client.json
 按`Ctrl+C`停止。该模式不会自动修改系统代理设置；需要接管系统流量时使用[TUN模式](docs/tun.md)。
 
 ## 作为服务端
+
+Linux 服务器使用 systemd 时，可以直接运行交互安装脚本：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/scripts/install-server.sh)
+```
+
+脚本会查找本机程序，缺少时从 GitHub Releases 下载并校验。选择一个或多个协议，填写端口或回车随机分配。使用 TLS 时只需填写一次证书域名和有效期。安装完成后会输出含凭据的客户端配置，请妥善保存。详见[安装与管理](docs/client-server.md#部署服务端)。
+
+### 手动运行
 
 复制[服务端示例](examples/independent-server.json)，设置协议、监听地址、端口和密码：
 

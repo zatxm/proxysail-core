@@ -239,37 +239,37 @@ func validateNaiveHeaders(kind string, headers map[string]headerValues, quic boo
 	return nil
 }
 
-func (c *trustClient) dialNaive(ctx context.Context, network, address string) (net.Conn, error) {
+func (c *trustClient) dialHTTPConnect(ctx context.Context, network, address string) (net.Conn, error) {
 	if network != "tcp" && network != "udp" {
-		return nil, errors.New("Naive network must be TCP or UDP")
+		return nil, errors.New("CONNECT network must be TCP or UDP")
 	}
 	if network == "udp" && !c.outbound.UDPOverTCP {
-		return nil, errors.New("Naive UDP requires udp_over_tcp")
+		return nil, errors.New("CONNECT UDP requires udp_over_tcp")
 	}
-	encoded, err := encodeAddress(address)
-	if err != nil {
+	if err := validAddress(address); err != nil {
 		return nil, err
 	}
 	authority := address
 	if network == "udp" {
-		authority = "sp.v2.udp-over-tcp.arpa:443"
+		authority = uotV2HTTPS
+		if c.outbound.UDPOverTCPVersion == 1 {
+			authority = uotV1HTTPS
+		}
 	}
 	conn, err := c.connect(ctx, authority)
 	if err != nil {
 		return nil, err
 	}
 	if network == "udp" {
-		// UoT v2 connected mode uses the ordinary SOCKS destination in its header.
-		if err = writeAll(conn, append([]byte{1}, encoded...)); err != nil {
-			conn.Close()
+		conn, err = openUOT(ctx, conn, address, c.outbound.UDPOverTCPVersion)
+		if err != nil {
 			return nil, err
 		}
-		conn = &streamPacketConn{Conn: conn, address: address}
 	}
 	return c.runtime.own(conn)
 }
 
-func (r *Runtime) serveNaive(in Inbound, conn net.Conn, authority, authorization string, padded bool, respond func(int) error) {
+func (r *Runtime) serveHTTPConnect(in Inbound, conn net.Conn, authority, authorization string, padded bool, respond func(int) error) {
 	if r.trustStreams.Add(1) > 1024 {
 		r.trustStreams.Add(-1)
 		_ = respond(503)
@@ -277,7 +277,7 @@ func (r *Runtime) serveNaive(in Inbound, conn net.Conn, authority, authorization
 	}
 	defer r.trustStreams.Add(-1)
 	user, ok := trustUser(in, authorization)
-	if !ok {
+	if !ok && (in.Type != "http" || len(in.Users) != 0) {
 		_ = respond(407)
 		return
 	}
@@ -289,7 +289,7 @@ func (r *Runtime) serveNaive(in Inbound, conn net.Conn, authority, authorization
 	if padded {
 		conn = &naiveConn{Conn: conn}
 	}
-	if authority == "sp.v2.udp-over-tcp.arpa:443" {
+	if uotVersion(authority) != 0 {
 		if respond(200) != nil {
 			return
 		}
