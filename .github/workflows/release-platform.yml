@@ -1,0 +1,146 @@
+name: Verify and publish one platform
+
+on:
+  workflow_call:
+    inputs:
+      runner: {type: string, required: true}
+      goos: {type: string, required: true}
+      goarch: {type: string, required: true}
+      nfpm_arch: {type: string}
+      nfpm_sha: {type: string}
+      tag: {type: string, required: true}
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: 'off'
+  RELEASE_TAG: ${{ inputs.tag }}
+
+jobs:
+  verify:
+    name: Package and test
+    timeout-minutes: 45
+    runs-on: ${{ inputs.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '0'
+      TARGET_OS: ${{ inputs.goos }}
+      ARCH: ${{ inputs.goarch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Read release version
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          echo "PROXYSAIL_CORE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+      - name: Install verified Linux packaging tools
+        if: inputs.goos == 'linux'
+        env:
+          NFPM_ARCH: ${{ inputs.nfpm_arch }}
+          NFPM_SHA: ${{ inputs.nfpm_sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_$NFPM_ARCH.tar.gz" -o nfpm.tar.gz
+          echo "$NFPM_SHA  nfpm.tar.gz" | sha256sum -c -
+          tar -xzf nfpm.tar.gz nfpm
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build release files
+        run: bash scripts/package-release.sh "$TARGET_OS" "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
+      - name: Test the Linux installers
+        if: inputs.goos == 'linux'
+        run: bash scripts/test-linux-installers.sh "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
+      - name: Install and run the macOS package
+        if: inputs.goos == 'darwin'
+        run: |
+          if [[ $ARCH == amd64 ]]; then machine=x86_64; else machine=arm64; fi
+          [[ $(uname -m) == "$machine" ]]
+          sudo installer -pkg "build/release/proxysail-core-$PROXYSAIL_CORE_VERSION-macos-$ARCH.pkg" -target /
+          installed=/usr/local/bin/proxysail-core
+          test "$(lipo -archs "$installed")" = "$machine"
+          codesign --verify --strict "$installed"
+          test -s /usr/local/share/doc/proxysail-core/independent-client.json
+          python tests/check-release.py "$installed" "$PROXYSAIL_CORE_VERSION"
+      - name: Run the Windows executable
+        if: inputs.goos == 'windows'
+        shell: pwsh
+        run: |
+          $target = if ($env:ARCH -eq 'arm64') { 'Arm64' } else { 'X64' }
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne $target) { throw 'Wrong runner architecture' }
+          $binary = (Resolve-Path "build/release/proxysail-core-$env:PROXYSAIL_CORE_VERSION-windows-${env:ARCH}.exe").Path
+          $machine = if ($env:ARCH -eq 'arm64') { 0xAA64 } else { 0x8664 }
+          $bytes = [IO.File]::ReadAllBytes($binary)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, $pe + 4) -ne $machine) { throw 'Wrong Windows executable type or architecture' }
+          python tests/check-release.py "$binary" "$env:PROXYSAIL_CORE_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Native API, protocols, DNS and multiple listeners
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          go test . -run '^TestIndependentPublicAPI$' -count=1 -timeout=3m
+          go test ./internal/nativecmd -count=1 -timeout=3m
+          tests='^(TestIndependentProtocolMatrix|TestUDPOverTCP|TestUOTOptionsAndWire|TestSOCKS4Connect|TestProxyAuthenticatedRouting|TestControllerProtocolFlags|TestNamedUserRouting|TestTrojanFallback|TestMultipleProtocolInbounds|TestShadowsocksCiphers|TestAuthenticationNeverFallsBack|TestVMessIndependentTCPUDP|TestQUICProxyIndependent|TestHY2Masquerade|TestQUICProxyReplacesSessionExpiredDuringSuspend|TestQUICReassemblesReorderedReceiveWindow|TestQUICReassemblyOverlapsAndPartialReads|TestHysteria2HTTPSDownloadWhileReaderPaused|TestQUICTransportIndependent|TestXHTTPIndependent|TestMasqueIndependent|TestSSHIndependent|TestSnellIndependentTCPUDP|TestBrookRoundTrip|TestJuicityIndependent|TestNaiveIndependent|TestMieruIndependent|TestTrustTunnelIndependent|TestTrustTunnelQUICReplacesExpiredStreams|TestDNSListenersTCPUDP|TestDNSQUICIndependent|TestDNSQueryOwnership|TestDNSStreamSequentialFrames|TestDNSListenerShutdownCancelsQuery|TestDirectInboundMixedListeners|TestWireGuardNoiseAndReplay|TestUDPLargeDatagrams|TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss|TestAnyTLSDisableSessionReuse|TestHysteria2ReusesUDPAddress|TestQUICAcknowledgmentHistoryStaysMonotonic|TestQUICAcceptsStatelessResetForCurrentConnection|TestQUICCanceledDatagramReadPreservesQueue|TestQUICNormalHTTP3Close|TestSnellV6UDPStartsBeforeReply|TestTrustTunnelClientRandomAuthentication|TestTrustTunnelRandomTLSCombinations|TestPacketAddrStream|TestPacketAddrStreamWire|TestBrowserVersionProfiles|TestBrowserTLSHandshake|TestBrowserModernEntropy|TestBrowserECH|TestBrowserReality|TestWireGuardHybridNoise|TestXDriveLocal|TestXDriveVLESSResumption|TestXDriveHTTPStorage|TestXDriveGoogleSlots)$'
+          go test ./native -run "$tests" -count=1 -timeout=8m -json | tee build/native-tests.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          events = [json.loads(line) for line in Path('build/native-tests.jsonl').read_text().splitlines()]
+          assert not any(e['Action'] in ('fail', 'skip') for e in events)
+          assert len({e['Test'] for e in events if e['Action'] == 'pass' and '/' not in e.get('Test', '') and 'Test' in e}) == 60
+          PY
+      - name: QUIC clock and transfer stability without retries
+        run: |
+          set -euo pipefail
+          go test ./native -run '^(TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss|TestJuicityIndependent)$' -count=50 -timeout=4m -json | tee build/quic-stability-tests.jsonl
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-tests-${{ inputs.goos }}-${{ inputs.goarch }}
+          path: build/*-tests.jsonl
+
+      - name: TUN tests
+        uses: ./.github/actions/test-tun
+        with:
+          arch: ${{ inputs.goarch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ inputs.goos }}-${{ inputs.goarch }}
+          path: build/release/
+          if-no-files-found: error
+
+  publish:
+    name: Upload verified packages
+    needs: verify
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Only the short upload jobs share a lock. Queue every update to SHA256SUMS.
+    concurrency:
+      group: core-assets-${{ inputs.tag }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ inputs.goos }}-${{ inputs.goarch }}
+          path: dist
+      - name: Attach packages and refresh checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_OS: ${{ inputs.goos }}
+          ARCH: ${{ inputs.goarch }}
+        run: python3 scripts/publish-release.py "$RELEASE_TAG" "$TARGET_OS" "$ARCH" dist
