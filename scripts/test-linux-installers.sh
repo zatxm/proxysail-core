@@ -30,7 +30,12 @@ import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 ss, hy, trojan = json.loads((root / 'server.json').read_text())['inbounds']
-client = json.loads((root / 'client.json').read_text())['outbounds'][1]
+profile = json.loads((root / 'client.json').read_text())
+assert [o['tag'] for o in profile['outbounds']] == [
+    'shadowsocks-127.0.0.1', 'hysteria2-127.0.0.1', 'trojan-127.0.0.1',
+]
+assert profile['route']['final'] == profile['outbounds'][0]['tag']
+client = profile['outbounds'][1]
 assert ss['method'] == 'xchacha20-ietf-poly1305'
 assert hy['tls'] == trojan['tls']
 assert hy['masquerade'] == {'type': 'proxy', 'proxy': {'url': 'https://site.example', 'rewriteHost': True}}

@@ -60,7 +60,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/sc
 
 1. 用逗号或空格分隔多个协议编号。每个端口留空时随机选择 10000–29999 范围内的空闲端口。密码和 UUID 自动生成。Shadowsocks 使用 `xchacha20-ietf-poly1305`，同一端口同时监听 TCP 和 UDP。
 2. TLS 入站共用一套自签名证书，默认有效期 365 天。客户端使用证书指纹校验。选择 Hysteria2 时，证书域名也用于生成伪装网址。
-3. 安装成功后，按提示在防火墙及云安全组放行端口。将 `client.json` 安全传给客户端，默认使用第一个所选协议。可将 `route.final` 改为其他出站的 `tag`。
+3. 安装成功后，按提示在防火墙及云安全组放行端口。将 `client.json` 安全传给客户端。节点的 `tag` 使用“协议-IP”格式，例如 `hysteria2-203.0.113.10`。如果用 `--host` 指定域名，节点名就使用该域名。默认使用第一个所选协议，可将 `route.final` 改为其他出站的 `tag`。
 
 脚本会自动识别公网 IP，必要时通过 `api64.ipify.org` 查询。服务器在 NAT 后时，建议加 `--host` 指定客户端实际连接的 IP 或域名，跳过自动查询并自行设置端口映射。使用 `--output ./profiles` 可以只在新目录生成和校验配置。
 

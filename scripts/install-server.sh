@@ -291,7 +291,7 @@ say(f"客户端连接地址：{host}")
 ins, outs = [], []
 for kind, port in selected:
     incoming = dict(type=kind, tag=kind, listen=listen, listen_port=port)
-    outgoing = dict(type=kind, tag=kind, server=host, server_port=port)
+    outgoing = dict(type=kind, tag=f"{kind}-{host}", server=host, server_port=port)
     if kind not in non_tls:
         incoming["tls"] = dict(enabled=True, certificate_path="server.crt", key_path="server.key")
         outgoing["tls"] = dict(enabled=True, server_name=server_name, certificate_sha256=[pin])
