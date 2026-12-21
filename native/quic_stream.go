@@ -56,6 +56,8 @@ func newQUICOperation(kind byte, s *quicStream) *quicOperation {
 }
 
 type quicStream struct {
+	queued int // Unsent STREAM frames, owned by the connection event loop.
+
 	peerCancel                                                            atomic.Pointer[context.CancelFunc]
 	peerCanceled                                                          atomic.Bool
 	conn                                                                  *quicConn
@@ -146,7 +148,13 @@ func (s *quicStream) Read(b []byte) (int, error) {
 
 // Write copies into a pooled buffer because a canceled operation may still be
 // read by the connection loop after Write returns.
-const quicWriteChunk = 16 << 10
+const (
+	quicWriteChunk    = 16 << 10
+	quicStreamPayload = 1000
+	// Keep short responses together while giving other streams a turn
+	// before a bulk writer has sent a whole write chunk.
+	quicStreamTurn = 8
+)
 
 var quicWriteBuffers = sync.Pool{New: func() any { return new([quicWriteChunk]byte) }}
 

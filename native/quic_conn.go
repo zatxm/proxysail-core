@@ -24,11 +24,12 @@ type quicPeerCID struct {
 }
 type quicPNRange struct{ low, high uint64 }
 type quicFrame struct {
-	data     []byte
-	level    int
-	reliable bool
-	stream   *quicStream
-	fin      bool
+	data      []byte
+	level     int
+	stream    *quicStream
+	reliable  bool
+	fin       bool
+	firstSend bool
 }
 type quicSent struct {
 	mtuProbe  bool
@@ -313,8 +314,30 @@ func (c *quicConn) tlsEvents() error {
 	}
 }
 func (c *quicConn) enqueue(frame quicFrame) {
+	// Only fresh STREAM frames consume a turn. Loss recovery, PTO and
+	// MTU retries return already-dequeued frames directly to the queue.
+	if frame.stream != nil {
+		frame.firstSend = true
+		frame.stream.queued++
+	}
 	c.spaces[frame.level].queue = append(c.spaces[frame.level].queue, frame)
 	c.retained += len(frame.data)
+}
+
+func (c *quicConn) takeFrame(space *quicSpace) quicFrame {
+	f := space.queue[0]
+	space.queue[0] = quicFrame{}
+	space.queue = space.queue[1:]
+	if f.firstSend {
+		f.firstSend = false
+		f.stream.queued--
+		if f.stream.queued == quicStreamTurn-1 && len(c.pending) > 0 {
+			// A pending write can refill this stream at the tail of the
+			// queue on the next loop iteration, without waiting for an ACK.
+			signalQUIC(c.wake)
+		}
+	}
+	return f
 }
 func (c *quicConn) dropSpace(level int) {
 	s := &c.spaces[level]
@@ -563,8 +586,11 @@ func (c *quicConn) serviceOperations() {
 				continue
 			}
 			pos := int(op.accepted.Load())
-			for pos < len(op.data) && c.retained < 1<<20 && s.sendOffset < s.sendLimit && c.sendTotal < c.peer.maxData {
-				n := min(1000, len(op.data)-pos, int(s.sendLimit-s.sendOffset), int(c.peer.maxData-c.sendTotal))
+			// Bound unsent data, not in-flight data. A bulk transfer cannot
+			// reserve the entire connection buffer before a new stream opens.
+			for pos < len(op.data) && s.queued < quicStreamTurn &&
+				c.retained < 1<<20 && s.sendOffset < s.sendLimit && c.sendTotal < c.peer.maxData {
+				n := min(quicStreamPayload, len(op.data)-pos, int(s.sendLimit-s.sendOffset), int(c.peer.maxData-c.sendTotal))
 				frame := quicVar(append(make([]byte, 0, 1+3*8+n), 14), s.id)
 				frame = quicVar(frame, s.sendOffset)
 				frame = quicVar(frame, uint64(n))

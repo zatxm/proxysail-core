@@ -811,9 +811,7 @@ func (c *quicConn) flushPackets(now time.Time) error {
 			// sending unreliable UDP replies to the old NAT tuple loses them.
 			if (level != 2 || c.path == nil) && (c.inFlight < c.cwnd || c.probes[level] != 0) && (level != 2 || rate == 0 || c.rateTokens >= 1200 || c.probes[level] != 0) {
 				for len(space.queue) > 0 && len(payload)+len(space.queue[0].data) <= c.payloadLimit() {
-					f := space.queue[0]
-					space.queue[0] = quicFrame{}
-					space.queue = space.queue[1:]
+					f := c.takeFrame(space)
 					if f.stream != nil && f.stream.resetSent {
 						c.retained -= len(f.data)
 						continue

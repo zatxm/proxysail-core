@@ -23,6 +23,14 @@ type quicProxyClient struct {
 	outbound Outbound
 	mu       sync.Mutex
 	current  *quicProxySession
+	opening  *quicProxyDial
+}
+
+// A cold connection has one handshake and authentication, even on failure.
+// Closing done publishes err to all callers already waiting on this attempt.
+type quicProxyDial struct {
+	done chan struct{}
+	err  error
 }
 type quicProxySession struct {
 	authUser        string // Published once, before closing the server authentication channel.
@@ -54,6 +62,14 @@ func isQUICProxy(kind string) bool {
 }
 func (p *quicProxyClient) close() {
 	p.mu.Lock()
+	// Runtime.Close has canceled the context. Let the in-progress dial
+	// finish publishing before taking ownership of the connection.
+	for p.opening != nil {
+		done := p.opening.done
+		p.mu.Unlock()
+		<-done
+		p.mu.Lock()
+	}
 	s := p.current
 	p.current = nil
 	p.mu.Unlock()
@@ -62,14 +78,56 @@ func (p *quicProxyClient) close() {
 	}
 }
 func (p *quicProxyClient) session(ctx context.Context) (*quicProxySession, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if s := p.current; s != nil {
-		if s.conn.tryReuse() {
-			return s, nil
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		p.current = nil
+		p.mu.Lock()
+		if p.runtime.ctx.Err() != nil {
+			p.mu.Unlock()
+			return nil, net.ErrClosed
+		}
+		if s := p.current; s != nil {
+			if s.conn.tryReuse() {
+				p.mu.Unlock()
+				return s, nil
+			}
+			p.current = nil
+		}
+		if d := p.opening; d != nil {
+			p.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-p.runtime.ctx.Done():
+				return nil, net.ErrClosed
+			case <-d.done:
+				if d.err != nil {
+					return nil, d.err
+				}
+				continue
+			}
+		}
+		d := &quicProxyDial{done: make(chan struct{})}
+		p.opening = d
+		p.mu.Unlock()
+
+		s, err := p.openSession(ctx)
+		p.mu.Lock()
+		p.opening = nil
+		p.current = s
+		// A caller's own timeout must not fail other, still-live requests.
+		// Let one of them take over if the opening caller went away.
+		if ctx.Err() == nil {
+			d.err = err
+		}
+		close(d.done)
+		p.mu.Unlock()
+		return s, err
 	}
+}
+
+func (p *quicProxyClient) openSession(ctx context.Context) (*quicProxySession, error) {
 	cfg, e := p.runtime.outboundTLS(ctx, p.outbound)
 	if e != nil {
 		return nil, e
@@ -116,7 +174,6 @@ func (p *quicProxyClient) session(ctx context.Context) (*quicProxySession, error
 		c.Close()
 		return nil, e
 	}
-	p.current = s
 	if s.kind != "juicity" {
 		go s.receivePackets(nil, Inbound{})
 	}
