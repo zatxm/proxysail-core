@@ -24,8 +24,7 @@ func clientTLSConnection(conn net.Conn, config *tls.Config, options TLSOptions) 
 	var tcp *tlsFragmentConn
 	var record *tlsRecordFragmentConn
 	if options.Fragment {
-		delay, _ := options.fragmentDelay()
-		tcp = newTLSFragmentConn(conn, delay)
+		tcp = newTLSFragmentConn(conn, options)
 		conn = tcp
 	}
 	if options.RecordFragment {
@@ -37,7 +36,7 @@ func clientTLSConnection(conn net.Conn, config *tls.Config, options TLSOptions) 
 		verify := config.VerifyConnection
 		config.VerifyConnection = func(state tls.ConnectionState) error {
 			// Stop before TLS1.2 encrypted Finished and resumed handshakes.
-			if tcp != nil {
+			if tcp != nil && tcp.packets.low == 0 {
 				tcp.done.Store(true)
 			}
 			if record != nil {

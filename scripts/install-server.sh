@@ -11,7 +11,8 @@ unit=$name.service
 unit_file=/etc/systemd/system/$unit
 config=/etc/$name
 program=/usr/local/lib/$name
-host='' binary='' output='' show_client=0
+host='' binary='' output='' show_client=0 uninstall=0
+fragment=0 record=0 length='' interval='' packets='' fallback=''
 args=("$@")
 
 die() { echo "$*" >&2; exit 1; }
@@ -51,41 +52,103 @@ usage() {
 用法：bash install-server.sh [--host 公网IP或域名] [--binary 本地程序]
       bash install-server.sh --output 新目录 [--host 地址] [--binary 本地程序]
       bash install-server.sh --client
+      bash install-server.sh --uninstall
 选择协议（多选用空格或逗号），逐项填写端口或回车采用随机空闲端口。
 TLS 协议共用一套证书，客户端 TLS 名称与证书域名一致。
 默认自动识别服务器地址，优先使用已安装的 Core，缺少时下载并校验正式版。
 --output 只生成和验证配置，不安装或启动服务。--client 重新输出已安装的客户端配置。
+--tls-fragment 为客户端启用 TLS 分片，支持 TCP TLS、Hysteria2 和 TUIC。
+  --fragment-length 字节范围  --fragment-interval 毫秒范围（如 0 或 1-3）
+  --fragment-packets tlshello或序号范围  --fragment-fallback-delay 时长（仅 TCP）
+--record-fragment 为 TCP TLS 客户端启用记录分片。
+--uninstall 确认后停止服务、取消自启并永久删除安装目录、配置、证书及密钥。
 HELP
 }
 while (($#)); do
   case $1 in
-    --host|--binary|--output)
+    --host|--binary|--output|--fragment-length|--fragment-interval|--fragment-packets|--fragment-fallback-delay)
       [[ -n ${2:-} ]] || die "$1 需要参数"
       case $1 in
         --host) host=$2 ;;
         --binary) binary=$2 ;;
         --output) output=$2 ;;
+        --fragment-length) length=$2 ;;
+        --fragment-interval) interval=$2 ;;
+        --fragment-packets) packets=$2 ;;
+        --fragment-fallback-delay) fallback=$2 ;;
       esac
       shift 2 ;;
     --client) show_client=1; shift ;;
+    --uninstall) uninstall=1; shift ;;
+    --tls-fragment) fragment=1; shift ;;
+    --record-fragment) record=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
 done
 [[ $(uname -s) == Linux ]] || die "仅适用于 Linux"
+if (( (uninstall || show_client) && ${#args[@]} != 1 )); then
+  die "--uninstall 和 --client 必须单独使用"
+fi
+if [[ $fragment == 0 && -n $length$interval$packets$fallback ]]; then
+  die "设置分片参数需要同时指定 --tls-fragment"
+fi
 if ((show_client)); then
   if ((EUID != 0)); then exec sudo -- cat "$config/client.json"; fi
   exec cat "$config/client.json"
 fi
 if [[ -z $output ]] && ((EUID != 0)); then
-  command -v sudo >/dev/null || die "安装服务需要 root 权限，请使用 root 运行或加 --output 只生成配置"
+  command -v sudo >/dev/null || die "管理服务需要 root 权限"
   [[ -t 0 ]] || die "自动提权需要终端，请在交互终端运行或使用 root"
-  echo "安装服务需要管理员权限，将通过 sudo 继续。" >&2
+  echo "管理服务需要管理员权限，将通过 sudo 继续。" >&2
   # Pass the downloaded function over stdin exactly once. Reattach the
   # terminal for prompts, and pass arguments separately from the script.
   { declare -f install_server; echo 'install_server "$@" </dev/tty'; } |
     sudo -- bash -s -- "${args[@]}"
   return
+fi
+if ((uninstall)); then
+  [[ -d /run/systemd/system ]] || die "需要正在运行的 systemd"
+  link=/etc/systemd/system/multi-user.target.wants/$unit
+  for dir in "$config" "$program"; do
+    [[ ! -L $dir && ( ! -e $dir || -d $dir ) ]] || die "目录异常，已取消卸载：$dir"
+    # --one-file-system alone cannot protect bind mounts on the same device.
+    awk -v dir="$dir" '$5 == dir || index($5, dir "/") == 1 { exit 1 }' /proc/self/mountinfo ||
+      die "目录含挂载点或无法检查挂载状态，已取消卸载：$dir"
+  done
+  path=$(systemctl show -p FragmentPath --value "$unit")
+  [[ -z $path || $path == "$unit_file" ]] || die "同名服务来自其他位置，未删除：$path"
+  if [[ -e $unit_file || -L $unit_file ]]; then
+    [[ -f $unit_file && ! -L $unit_file ]] &&
+      grep -Fxq "ExecStart=$program/$name server -c server.json" "$unit_file" &&
+      grep -Fxq "LoadCredential=server.json:$config/server.json" "$unit_file" ||
+      die "同名服务并非由此脚本安装，未删除"
+  else
+    [[ ! -d $program || -f $program/$name ]] || die "未能识别程序目录，未删除"
+    [[ ! -d $config || -f $config/server.json || -f $config/client.json ]] || die "未能识别配置目录，未删除"
+    if [[ ! -d $config && ! -d $program && ! -L $link && -z $path ]]; then
+      echo "未安装 ProxySail Core 服务。"
+      return 0
+    fi
+  fi
+  if [[ -L $link && $(realpath -m -- "$link") != "$unit_file" ]]; then
+    die "同名自启链接指向其他服务，未删除"
+  fi
+  echo "将停止 $unit、取消自启，永久删除 $unit_file、$config 和 $program 下的全部数据（含密钥和备份）。" >&2
+  read -r -p "确认卸载？输入 yes 继续：" answer || return 1
+  if [[ $answer != yes ]]; then echo "已取消卸载。" >&2; return 0; fi
+  if [[ -n $path || -f $unit_file ]]; then
+    if [[ -z $path ]]; then systemctl daemon-reload; fi
+    systemctl stop "$unit"
+    if systemctl is-failed --quiet "$unit"; then systemctl reset-failed "$unit"; fi
+    if [[ -f $unit_file ]]; then systemctl disable "$unit"; fi
+  fi
+  if [[ -L $link ]]; then rm -f -- "$link"; fi
+  rm -rf --one-file-system -- "$config" "$program"
+  rm -f -- "$unit_file"
+  systemctl daemon-reload
+  echo "ProxySail Core 服务和安装数据已删除。"
+  return 0
 fi
 python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null ||
   die "请先安装 Python 3.8 或更高版本"
@@ -137,11 +200,11 @@ binary=$(realpath -- "$binary")
 
 # Keep the script self-contained. Python's standard library handles JSON,
 # IP addresses, random credentials and independent TCP/UDP bind checks.
-python3 -I - "$work" "$host" 3<&0 <<'PY'
+python3 -I - "$work" "$host" "$fragment" "$record" "$length" "$interval" "$packets" "$fallback" 3<&0 <<'PY'
 import base64, hashlib, ipaddress, json, os, re, secrets, socket, ssl, subprocess, sys, uuid
 from pathlib import Path
 
-root, host = sys.argv[1:]
+root, host, fragment, record, length, interval, packets, fallback = sys.argv[1:]
 os.chdir(root)
 answers = os.fdopen(3)
 def say(text):
@@ -261,6 +324,12 @@ def choose_port(label, net):
 
 selected = [(kind, choose_port(label, net)) for kind, label, net in chosen]
 non_tls = {"shadowsocks", "brook", "snell", "mieru"}
+quic_tls = {"hysteria2", "tuic", "juicity"}
+tls_kinds = {kind for kind, _ in selected} - non_tls
+if fragment == "1" and not tls_kinds - {"juicity"}:
+    sys.exit("已选协议不支持握手分片")
+if (record == "1" or fallback or packets not in ("", "tlshello")) and not tls_kinds - quic_tls:
+    sys.exit("记录分片、回退延迟和数据包序号需要 TCP TLS 协议")
 if any(kind not in non_tls for kind, _ in selected):
     hy2 = any(kind == "hysteria2" for kind, _ in selected)
     default_name = "bing.com" if hy2 else host
@@ -295,6 +364,20 @@ for kind, port in selected:
     if kind not in non_tls:
         incoming["tls"] = dict(enabled=True, certificate_path="server.crt", key_path="server.key")
         outgoing["tls"] = dict(enabled=True, server_name=server_name, certificate_sha256=[pin])
+        tls = outgoing["tls"]
+        if fragment == "1" and kind != "juicity":
+            tls["fragment"] = True
+            if length:
+                tls["fragment_length"] = length
+            if interval:
+                tls["fragment_interval"] = interval
+            if kind not in quic_tls:
+                if packets:
+                    tls["fragment_packets"] = packets
+                if fallback:
+                    tls["fragment_fallback_delay"] = fallback
+        if record == "1" and kind not in quic_tls:
+            tls["record_fragment"] = True
     auth = {}
     if kind in ("vmess", "vless", "tuic", "juicity"):
         auth["uuid"] = str(uuid.uuid4())

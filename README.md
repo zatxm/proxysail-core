@@ -72,6 +72,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/sc
 
 脚本会查找本机程序，缺少时从 GitHub Releases 下载并校验。选择一个或多个协议，填写端口或回车随机分配。使用 TLS 时只需填写一次证书域名和有效期。安装完成后会输出含凭据的客户端配置，请妥善保存。详见[安装与管理](docs/client-server.md#部署服务端)。
 
+如需彻底卸载脚本安装的服务，在以上命令末尾加 `--uninstall`。输入 `yes` 确认后会取消自启，并永久删除服务程序、配置、证书和密钥。
+
 ### 手动运行
 
 复制[服务端示例](examples/independent-server.json)，设置协议、监听地址、端口和密码：

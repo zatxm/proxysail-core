@@ -115,6 +115,8 @@ type quicConn struct {
 	writePhaseAcked                                 bool
 	phaseFirstPN                                    uint64
 	initialHello                                    []byte
+	helloFragment                                   *tlsFragmentPlan
+	helloNext                                       time.Time
 	trustRandomKey, trustRandomHello                []byte
 	trustECH                                        *trustClientRandom
 	localParams                                     []byte
@@ -137,6 +139,7 @@ func newQUICConn(ctx context.Context, cfg *tls.Config, local, remote net.Addr, c
 	c := &quicConn{keepAlive: 30 * time.Second, minInitial: minimum, ctx: child, cancel: cancel, local: local, remote: remote, pathRemote: remote, cid: append([]byte{}, cid...), dcid: append([]byte{}, dcid...), originalCID: append([]byte{}, odcid...), retryCID: append([]byte{}, retry...), server: server, send: send, cleanup: cleanup, ready: make(chan struct{}), done: make(chan struct{}), packets: make(chan quicDatagram, quicInboxPackets), ops: make(chan *quicOperation, 128), wake: make(chan struct{}, 1), accept: make(chan *quicStream, 128), datagrams: make(chan []byte, 128), streams: map[uint64]*quicStream{}, receiveMax: opt.connectionWindow, start: now, lastReceive: now, lastSend: now, handshakeDeadline: now.Add(15 * time.Second), srtt: 333 * time.Millisecond, rttvar: 166 * time.Millisecond, cwnd: 10 * quicMSS, ssthresh: 4 << 20}
 	c.lastPeerPacket.Store(now.UnixNano())
 	c.trustRandomKey = opt.trustRandomKey
+	c.helloFragment = opt.helloFragment
 	c.idleTimeout, c.streamWindow, c.connectionWindow = opt.idleTimeout, opt.streamWindow, opt.connectionWindow
 	if opt.discoverMTU {
 		c.pmtu = &quicPMTU{upper: 1472, next: now.Add(200 * time.Millisecond)}
@@ -252,20 +255,10 @@ func (c *quicConn) tlsEvents() error {
 			if level < 0 {
 				return errors.New("invalid QUIC TLS level")
 			}
-			data := append([]byte{}, event.Data...)
-			space := &c.spaces[level]
 			if !c.server && level == 0 {
-				c.initialHello = append(c.initialHello, data...)
+				c.initialHello = append(c.initialHello, event.Data...)
 			}
-			for len(data) > 0 {
-				n := min(1024, len(data))
-				frame := quicVar([]byte{6}, space.cryptoOffset)
-				frame = quicVar(frame, uint64(n))
-				frame = append(frame, data[:n]...)
-				space.cryptoOffset += uint64(n)
-				c.enqueue(quicFrame{data: frame, level: level, reliable: true})
-				data = data[n:]
-			}
+			c.enqueueCrypto(level, event.Data)
 		case tls.QUICTransportParameters:
 			peer, err := parseQUICParameters(event.Data, c.dcid, c.originalCID, c.retryCID, c.server)
 			if err != nil {
@@ -294,6 +287,7 @@ func (c *quicConn) tlsEvents() error {
 			}
 			c.established = true
 			c.initialHello = nil
+			c.helloFragment = nil
 			c.state = c.tls.ConnectionState()
 			close(c.ready)
 			if c.onReady != nil && !c.onReady(c) {
@@ -313,6 +307,27 @@ func (c *quicConn) tlsEvents() error {
 		}
 	}
 }
+
+func (c *quicConn) enqueueCrypto(level int, data []byte) {
+	space := &c.spaces[level]
+	for len(data) > 0 {
+		n := min(1024, len(data))
+		if level == 0 && c.helloFragment != nil {
+			size := c.helloFragment.length.pick()
+			if size == 0 {
+				size = 256
+			}
+			n = min(n, size)
+		}
+		frame := quicVar([]byte{6}, space.cryptoOffset)
+		frame = quicVar(frame, uint64(n))
+		frame = append(frame, data[:n]...)
+		space.cryptoOffset += uint64(n)
+		c.enqueue(quicFrame{data: frame, level: level, reliable: true})
+		data = data[n:]
+	}
+}
+
 func (c *quicConn) enqueue(frame quicFrame) {
 	// Only fresh STREAM frames consume a turn. Loss recovery, PTO and
 	// MTU retries return already-dequeued frames directly to the queue.
@@ -798,17 +813,9 @@ func (c *quicConn) handleDatagram(packet []byte) error {
 			s.read, s.write = read, write
 			s.nextPN = nextPN
 			s.largest = -1
-			data := c.initialHello
-			var offset uint64
-			for len(data) > 0 {
-				n := min(1024, len(data))
-				f := quicVar([]byte{6}, offset)
-				f = quicVar(f, uint64(n))
-				f = append(f, data[:n]...)
-				c.enqueue(quicFrame{data: f, level: 0, reliable: true})
-				offset += uint64(n)
-				data = data[n:]
-			}
+			s.cryptoOffset = 0
+			c.helloNext = time.Time{}
+			c.enqueueCrypto(0, c.initialHello)
 			return nil
 		}
 		part := packet[:header.end]

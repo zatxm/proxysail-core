@@ -76,7 +76,7 @@ func TestTLSTCPFragmentWrites(t *testing.T) {
 				}
 			}
 			capture := &fragmentCapture{}
-			c := newTLSFragmentConn(capture, time.Millisecond)
+			c := newTLSFragmentConn(capture, TLSOptions{Fragment: true, FragmentFallbackDelay: "1ms"})
 			if n, err := c.Write(wire); err != nil || n != len(wire) {
 				t.Fatal(n, err)
 			}
@@ -92,12 +92,12 @@ func TestTLSTCPFragmentWrites(t *testing.T) {
 	}
 	// A valid writer may consume a prefix only. Count failures without replaying it.
 	short := &fragmentCapture{limit: 3}
-	c := newTLSFragmentConn(short, time.Millisecond)
+	c := newTLSFragmentConn(short, TLSOptions{Fragment: true, FragmentFallbackDelay: "1ms"})
 	if n, err := c.Write(hello); err != nil || n != len(hello) || !bytes.Equal(bytes.Join(short.parts, nil), hello) {
 		t.Fatal(n, err)
 	}
 	broken := &fragmentCapture{limit: 3, fail: io.ErrClosedPipe}
-	c = newTLSFragmentConn(broken, time.Millisecond)
+	c = newTLSFragmentConn(broken, TLSOptions{Fragment: true, FragmentFallbackDelay: "1ms"})
 	if n, err := c.Write(hello); n != 3 || !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatal(n, err)
 	}
@@ -110,7 +110,7 @@ func TestTLSTCPFragmentCloseAndDeadlines(t *testing.T) {
 	for _, mode := range []string{"close", "deadline", "expired", "extend"} {
 		t.Run(mode, func(t *testing.T) {
 			raw := &fragmentCapture{first: make(chan struct{})}
-			c := newTLSFragmentConn(raw, 30*time.Millisecond)
+			c := newTLSFragmentConn(raw, TLSOptions{Fragment: true, FragmentFallbackDelay: "30ms"})
 			if mode == "extend" {
 				if err := c.SetWriteDeadline(time.Now().Add(10 * time.Millisecond)); err != nil {
 					t.Fatal(err)
@@ -147,6 +147,59 @@ func TestTLSTCPFragmentCloseAndDeadlines(t *testing.T) {
 	}
 }
 
+func TestTLSTCPFragmentRanges(t *testing.T) {
+	opts := TLSOptions{Enabled: true, Fragment: true, FragmentLength: "32-40", FragmentInterval: "0", FragmentFallbackDelay: "1h"}
+	hello := tcpFragmentHello()
+	raw := &fragmentCapture{}
+	conn, cfg := clientTLSConnection(raw, &tls.Config{}, opts)
+	_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+	if n, err := conn.Write(hello); n != len(hello) || err != nil {
+		t.Fatal(n, err)
+	}
+	if len(raw.parts) < 3 || !bytes.Equal(bytes.Join(raw.parts, nil), hello) {
+		t.Fatal("unexpected ClientHello")
+	}
+	for i, part := range raw.parts {
+		if len(part) > 40 || i < len(raw.parts)-1 && len(part) < 32 {
+			t.Fatal(i, len(part))
+		}
+	}
+	if err := cfg.VerifyConnection(tls.ConnectionState{}); err != nil {
+		t.Fatal(err)
+	}
+	raw.parts = nil
+	if _, err := conn.Write(hello); err != nil || len(raw.parts) != 1 {
+		t.Fatal("fragmented after verification", err)
+	}
+	for _, packets := range []string{"2", "2-3"} {
+		opts.FragmentPackets, opts.FragmentLength = packets, "2"
+		raw = &fragmentCapture{}
+		conn, cfg = clientTLSConnection(raw, &tls.Config{}, opts)
+		for i := 1; i <= 4; i++ {
+			if i == 2 {
+				_ = cfg.VerifyConnection(tls.ConnectionState{})
+			}
+			raw.parts = nil
+			want := 1
+			if i == 2 || i == 3 && packets == "2-3" {
+				want = 3
+			}
+			if n, err := conn.Write([]byte("abcde")); n != 5 || err != nil || len(raw.parts) != want {
+				t.Fatal(packets, i, raw.parts, n, err)
+			}
+		}
+	}
+	for _, bad := range []TLSOptions{
+		{FragmentLength: "12"}, {Fragment: true, FragmentLength: "0"},
+		{Fragment: true, FragmentInterval: "1-0"}, {Fragment: true, FragmentInterval: "65536"},
+		{Fragment: true, FragmentPackets: "1-1001"}, {Fragment: true, FragmentPackets: "invalid"},
+	} {
+		if _, err := bad.fragmentPlan(); err == nil {
+			t.Fatal("accepted invalid fragment options", bad)
+		}
+	}
+}
+
 func TestTLSTCPFragmentConfigAndRTT(t *testing.T) {
 	for _, o := range []TLSOptions{{Fragment: true}, {Enabled: true, Fragment: true, FragmentFallbackDelay: "-1s"}, {Enabled: true, Fragment: true, FragmentFallbackDelay: "0s"}, {Enabled: true, FragmentFallbackDelay: "1s"}} {
 		if _, err := o.config(false, "example.com"); err == nil {
@@ -154,8 +207,8 @@ func TestTLSTCPFragmentConfigAndRTT(t *testing.T) {
 		}
 	}
 	o := TLSOptions{Enabled: true, Fragment: true}
-	if delay, err := o.fragmentDelay(); err != nil || delay != 500*time.Millisecond {
-		t.Fatal(delay, err)
+	if plan, err := o.fragmentPlan(); err != nil || plan.fallback != 500*time.Millisecond {
+		t.Fatal(plan, err)
 	}
 	if _, err := o.config(true, ""); err == nil {
 		t.Fatal("inbound fragment accepted")
@@ -207,7 +260,7 @@ func FuzzTLSTCPFragmentSplit(f *testing.F) {
 }
 
 func BenchmarkTLSTCPFragmentData(b *testing.B) {
-	c := newTLSFragmentConn(memoryNetConn{bytes.NewReader(nil), io.Discard}, time.Millisecond)
+	c := newTLSFragmentConn(memoryNetConn{bytes.NewReader(nil), io.Discard}, TLSOptions{Fragment: true, FragmentFallbackDelay: "1ms"})
 	c.done.Store(true)
 	p := make([]byte, 16384)
 	b.SetBytes(int64(len(p)))
@@ -266,7 +319,7 @@ func TestTLSTCPFragmentInvalidSNI(t *testing.T) {
 		t.Fatal("out-of-range wire split", split, len(wire), err)
 	}
 	capture := &fragmentCapture{}
-	c := newTLSFragmentConn(capture, time.Millisecond)
+	c := newTLSFragmentConn(capture, TLSOptions{Fragment: true, FragmentFallbackDelay: "1ms"})
 	if n, err := c.Write(wire); err != nil || n != len(wire) || !bytes.Equal(bytes.Join(capture.parts, nil), wire) {
 		t.Fatal(n, err)
 	}

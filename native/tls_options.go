@@ -79,14 +79,30 @@ func (o TLSOptions) configureProtocol(c *tls.Config, server bool) error {
 }
 
 func (o TLSOptions) validateQUICVersion() error {
+	return o.validateQUICProxyTLS("")
+}
+
+func (o TLSOptions) validateQUICProxyTLS(kind string) error {
 	if o.browserEnabled() {
 		return errors.New("browser ClientHello profiles require a TCP TLS stream")
 	}
 	if o.KernelTX || o.KernelRX {
 		return errors.New("kernel TLS requires a TCP stream, not QUIC")
 	}
-	if o.RecordFragment || o.Fragment || o.FragmentFallbackDelay != "" {
-		return errors.New("TLS fragmentation requires a TCP stream, not QUIC")
+	if o.hasFragmentOptions() {
+		if kind != "hysteria2" && kind != "tuic" {
+			return errors.New("QUIC handshake fragmentation requires Hysteria2 or TUIC")
+		}
+		plan, err := o.fragmentPlan()
+		if err != nil {
+			return err
+		}
+		if o.RecordFragment || o.FragmentFallbackDelay != "" || plan.packets.low != 0 {
+			return errors.New("QUIC supports only tlshello fragmentation without TLS records or TCP fallback delay")
+		}
+		if plan.length.low != 0 && (plan.length.low < 8 || plan.length.high > 1024) {
+			return errors.New("QUIC fragment_length must be within 8-1024 bytes")
+		}
 	}
 	if o.MaxVersion != "" && o.MaxVersion != "1.3" {
 		return errors.New("QUIC requires TLS1.3")

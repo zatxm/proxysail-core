@@ -140,6 +140,13 @@ func (p *quicProxyClient) openSession(ctx context.Context) (*quicProxySession, e
 		cfg.NextProtos = quicALPN(p.outbound.Type)
 	}
 	options := proxyQUICOptions(p.outbound.Type, p.outbound.CongestionControl)
+	if p.outbound.TLS.Fragment {
+		plan, err := p.outbound.TLS.fragmentPlan()
+		if err != nil {
+			return nil, err
+		}
+		options.helloFragment = &plan
+	}
 	if p.outbound.BBRProfile != "" {
 		options.bbrProfile = p.outbound.BBRProfile
 	}

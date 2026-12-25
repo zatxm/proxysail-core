@@ -72,6 +72,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/sc
 
 The installer uses the local Core binary when available or downloads and verifies a GitHub release. Select one or more protocols and press Enter to accept a random available port for each. TLS protocols share one certificate. The installer starts and enables `proxysail-core.service` and saves the configuration in `/etc/proxysail-core/`. Keep the printed client JSON private.
 
+To remove the script-managed service, append `--uninstall` to the command above. Entering `yes` disables automatic startup and permanently deletes the service binary, configuration, certificates and keys.
+
 ### Manual setup
 
 Copy the [server example](examples/independent-server.json), set the protocol, listening address, port, and password, then check and run the configuration.

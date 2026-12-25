@@ -811,6 +811,12 @@ func (c *quicConn) flushPackets(now time.Time) error {
 			// sending unreliable UDP replies to the old NAT tuple loses them.
 			if (level != 2 || c.path == nil) && (c.inFlight < c.cwnd || c.probes[level] != 0) && (level != 2 || rate == 0 || c.rateTokens >= 1200 || c.probes[level] != 0) {
 				for len(space.queue) > 0 && len(payload)+len(space.queue[0].data) <= c.payloadLimit() {
+					// Keep each ClientHello CRYPTO fragment in its own Initial.
+					hello := level == 0 && c.helloFragment != nil && space.queue[0].data[0] == 6
+					if hello && now.Before(c.helloNext) {
+						c.rateNext = c.helloNext
+						break
+					}
 					f := c.takeFrame(space)
 					if f.stream != nil && f.stream.resetSent {
 						c.retained -= len(f.data)
@@ -818,6 +824,10 @@ func (c *quicConn) flushPackets(now time.Time) error {
 					}
 					payload = append(payload, f.data...)
 					frames = append(frames, f)
+					if hello {
+						c.helloNext = now.Add(time.Duration(c.helloFragment.interval.pick()) * time.Millisecond)
+						break
+					}
 				}
 			}
 			if len(payload) == 0 {

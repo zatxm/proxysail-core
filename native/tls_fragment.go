@@ -3,31 +3,85 @@ package native
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 )
 
-func (o TLSOptions) fragmentDelay() (time.Duration, error) {
-	if o.FragmentFallbackDelay != "" && !o.Fragment {
-		return 0, errors.New("fragment_fallback_delay requires fragment")
+func (o TLSOptions) hasFragmentOptions() bool {
+	return o.RecordFragment || o.Fragment || o.FragmentFallbackDelay != "" || o.FragmentLength != "" || o.FragmentInterval != "" || o.FragmentPackets != ""
+}
+
+type fragmentRange struct{ low, high int }
+
+func (r fragmentRange) pick() int {
+	if r.low == r.high {
+		return r.low
 	}
+	return r.low + rand.IntN(r.high-r.low+1)
+}
+
+type tlsFragmentPlan struct {
+	length, interval, packets fragmentRange
+	fallback                  time.Duration
+	explicitInterval          bool
+}
+
+func (o TLSOptions) fragmentPlan() (tlsFragmentPlan, error) {
+	var plan tlsFragmentPlan
+	if !o.Fragment {
+		if o.FragmentFallbackDelay != "" || o.FragmentLength != "" || o.FragmentInterval != "" || o.FragmentPackets != "" {
+			return plan, errors.New("fragment parameters require fragment")
+		}
+		return plan, nil
+	}
+	for _, spec := range []struct {
+		key, raw string
+		min, max int
+		dst      *fragmentRange
+	}{
+		{"fragment_length", o.FragmentLength, 1, 65535, &plan.length},
+		{"fragment_interval", o.FragmentInterval, 0, 65535, &plan.interval},
+		{"fragment_packets", o.FragmentPackets, 1, 1000, &plan.packets},
+	} {
+		if spec.raw == "" || spec.key == "fragment_packets" && strings.EqualFold(spec.raw, "tlshello") {
+			continue
+		}
+		a, b, pair := strings.Cut(spec.raw, "-")
+		if !pair {
+			b = a
+		}
+		lo, e1 := strconv.Atoi(a)
+		hi, e2 := strconv.Atoi(b)
+		if e1 != nil || e2 != nil || lo < spec.min || hi < lo || hi > spec.max {
+			return plan, fmt.Errorf("%s requires a value or ascending range within %d-%d", spec.key, spec.min, spec.max)
+		}
+		*spec.dst = fragmentRange{lo, hi}
+	}
+	// Do not multiply the legacy 500 ms pause by the number of custom chunks.
+	plan.explicitInterval = o.FragmentInterval != "" || o.FragmentLength != "" && o.FragmentFallbackDelay == ""
 	delay, err := optionDuration(o.FragmentFallbackDelay, 500*time.Millisecond)
 	if err != nil || delay <= 0 {
-		return 0, errors.New("fragment_fallback_delay must be a positive duration")
+		return plan, errors.New("fragment_fallback_delay must be a positive duration")
 	}
-	return delay, nil
+	plan.fallback = delay
+	return plan, nil
 }
 
 type tlsFragmentConn struct {
 	net.Conn
-	writeMu    sync.Mutex
-	writeErr   error
-	fallback   time.Duration
+	writeMu  sync.Mutex
+	writeErr error
+	tlsFragmentPlan
+	writes     int
 	done       atomic.Bool
 	closed     chan struct{}
 	closeOnce  sync.Once
@@ -36,8 +90,9 @@ type tlsFragmentConn struct {
 	changed    chan struct{}
 }
 
-func newTLSFragmentConn(conn net.Conn, delay time.Duration) *tlsFragmentConn {
-	return &tlsFragmentConn{Conn: conn, fallback: delay, closed: make(chan struct{}), changed: make(chan struct{}, 1)}
+func newTLSFragmentConn(conn net.Conn, opts TLSOptions) *tlsFragmentConn {
+	plan, err := opts.fragmentPlan()
+	return &tlsFragmentConn{Conn: conn, tlsFragmentPlan: plan, writeErr: err, closed: make(chan struct{}), changed: make(chan struct{}, 1)}
 }
 
 // Split writes inside SNI without changing any record or transcript bytes.
@@ -131,33 +186,68 @@ func (c *tlsFragmentConn) Write(p []byte) (int, error) {
 	if c.writeErr != nil {
 		return 0, c.writeErr
 	}
-	split, err := tlsFragmentSplit(p)
-	if err != nil {
-		return 0, err
+	if c.done.Load() || len(p) == 0 {
+		return c.Conn.Write(p)
+	}
+	// Numeric packet ranges count writes before TCP segmentation.
+	split := len(p) / 2
+	if c.packets.low != 0 {
+		c.writes++
+		if c.writes < c.packets.low {
+			return c.Conn.Write(p)
+		}
+		if c.writes == c.packets.high {
+			defer func() { c.done.Store(c.writeErr == nil) }()
+		}
+	} else {
+		var err error
+		split, err = tlsFragmentSplit(p)
+		if err != nil {
+			return 0, err
+		}
 	}
 	if split == 0 {
 		return c.Conn.Write(p)
 	}
+	if c.length.low > 0 {
+		split = c.length.pick()
+	}
+	if split >= len(p) {
+		return c.Conn.Write(p)
+	}
 	if tcp, ok := fragmentTCP(c.Conn).(*net.TCPConn); ok {
-		if err = tcp.SetNoDelay(true); err != nil {
+		if err := tcp.SetNoDelay(true); err != nil {
 			return 0, err
 		}
 	}
-	n, err := writeTLSFragment(c.Conn, p[:split])
-	if err == nil {
-		delay := c.fallback
-		if rtt := tlsFragmentRTT(c.Conn); rtt >= 20*time.Millisecond {
-			delay = 2 * rtt
+	total := 0
+	delay := c.fallback
+	for {
+		n, err := writeTLSFragment(c.Conn, p[:split])
+		total += n
+		p = p[n:]
+		if err != nil || len(p) == 0 {
+			c.writeErr = err
+			return total, err
 		}
-		err = c.wait(delay)
+		if c.explicitInterval {
+			delay = time.Duration(c.interval.pick()) * time.Millisecond
+		} else if total == n {
+			if rtt := tlsFragmentRTT(c.Conn); rtt >= 20*time.Millisecond {
+				delay = 2 * rtt
+			}
+		}
+		if delay > 0 {
+			if err := c.wait(delay); err != nil {
+				c.writeErr = err
+				return total, err
+			}
+		}
+		split = len(p)
+		if c.length.low > 0 {
+			split = min(split, c.length.pick())
+		}
 	}
-	if err == nil {
-		var tail int
-		tail, err = writeTLSFragment(c.Conn, p[split:])
-		n += tail
-	}
-	c.writeErr = err
-	return n, err
 }
 
 func writeTLSFragment(w io.Writer, p []byte) (int, error) {

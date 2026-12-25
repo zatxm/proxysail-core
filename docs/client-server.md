@@ -73,6 +73,33 @@ sudo systemctl stop proxysail-core
 sudo cat /etc/proxysail-core/client.json
 ```
 
+### 客户端握手分片
+
+安装时可在命令末尾添加 `--tls-fragment --fragment-length 128-256 --fragment-interval 1-3`。分片默认关闭，仅修改客户端配置。已有服务器无需重装，直接在客户端出站的 `tls` 对象中设置即可。例如下面的配置将握手数据分成每片 128–256 字节，间隔 1–3 毫秒。保留已有的证书校验、服务器名称等字段。
+
+```json
+{
+  "enabled": true,
+  "fragment": true,
+  "fragment_length": "128-256",
+  "fragment_interval": "1-3",
+  "fragment_packets": "tlshello"
+}
+```
+
+- 长度、间隔均支持单值或范围，末片可以更短。`fragment_interval` 为 0–65535 毫秒，`"0"` 不等待。分片越小、间隔越大，握手耗时越长。
+- TCP TLS 支持 1–65535 字节。只开启分片时按 ClientHello 中的 SNI 或握手中点拆成两次写入，等待时间按往返时间估算，回退值默认 `500ms`。指定长度时默认不等待。可用 `--fragment-fallback-delay 50ms`（`fragment_fallback_delay`）指定自适应等待的回退值，显式间隔优先。
+- TCP 的 `--fragment-packets` 默认使用 `tlshello`。也可指定 1–1000 内的写入序号或范围，如 `1-3`，按 TCP 分段前的非空写入计数。`--record-fragment`（`record_fragment`）独立开启 TLS 记录分片。
+- Hysteria2 和 TUIC 仅对 QUIC 的 ClientHello 分片，长度为 8–1024 字节，默认 256 字节，默认间隔为 0。每片单独放入一个 Initial 包，包本身仍会按 QUIC 要求填充。TCP 专属参数只应用到同时选择的 TCP TLS 节点。
+
+### 卸载脚本安装的服务
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zatxm/proxysail-core/main/scripts/install-server.sh) --uninstall
+```
+
+输入 `yes` 后，脚本停止服务、取消开机启动，删除 systemd 单元和自启链接，清空并移除 `/etc/proxysail-core/` 与 `/usr/local/lib/proxysail-core/`。这两个目录里的配置、凭据、证书和备份将永久删除。另存的客户端文件、系统包、手动设置的防火墙规则和系统日志保留。
+
 ### 手动运行
 
 [基础服务端示例](../examples/independent-server.json)与客户端示例可以配对使用。修改以下内容：

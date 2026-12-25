@@ -23,6 +23,7 @@ cmp examples/independent-client.json "$stage/$example"
 python3 tests/check-release.py "$stage/usr/bin/proxysail-core" "$version"
 # Exercise the same process substitution as the curl one-liner without a live download.
 printf '1,2,3\n\n\n\nsite.example\n30\n' | bash <(cat scripts/install-server.sh) \
+  --tls-fragment --fragment-length 128-256 --fragment-interval 1-3 --record-fragment \
   --binary "$stage/usr/bin/proxysail-core" --host 127.0.0.1 --output "$stage/profiles" > "$stage/client.json"
 cmp "$stage/client.json" "$stage/profiles/client.json"
 python3 - "$stage/profiles" <<'PY'
@@ -38,6 +39,10 @@ assert profile['route']['final'] == profile['outbounds'][0]['tag']
 client = profile['outbounds'][1]
 assert ss['method'] == 'xchacha20-ietf-poly1305'
 assert hy['tls'] == trojan['tls']
+assert 'fragment' not in hy['tls'] and 'tls' not in profile['outbounds'][0]
+assert client['tls']['fragment'] and client['tls']['fragment_length'] == '128-256'
+assert client['tls']['fragment_interval'] == '1-3' and 'record_fragment' not in client['tls']
+assert profile['outbounds'][2]['tls']['record_fragment']
 assert hy['masquerade'] == {'type': 'proxy', 'proxy': {'url': 'https://site.example', 'rewriteHost': True}}
 assert client['server'] == '127.0.0.1' and client['tls']['server_name'] == 'site.example'
 assert client['password'] == hy['users'][0]['password'] and client['tls']['certificate_sha256']
@@ -51,6 +56,7 @@ tar --zstd -xOf "$packages/proxysail-core-$version-1-$machine.pkg.tar.zst" "$exa
 for image in ubuntu:24.04 fedora:44 opensuse/tumbleweed:latest "$arch_image"; do
   echo "Testing $image/$arch"
   docker run --rm -i --platform "linux/$arch" --mount "type=bind,src=$packages,dst=/packages,readonly" \
+    --mount "type=bind,src=$PWD/scripts/install-server.sh,dst=/install-server.sh,readonly" \
     "$image" bash -euo pipefail -s -- "$image" "$arch" "$machine" "$version" "$example" <<'TEST'
 image=$1 arch=$2 machine=$3 version=$4 example=$5
 trap 'echo "Installer test failed in $image at line $LINENO: $BASH_COMMAND" >&2' ERR
@@ -78,6 +84,31 @@ case "$image" in
     ;;
 esac
 [[ $(proxysail-core version) == "proxysail-core $version" ]]
+if [[ $image == ubuntu:* ]]; then
+  # Exercise the real removal paths inside the disposable container, without PID 1.
+  unit=/etc/systemd/system/proxysail-core.service
+  link=/etc/systemd/system/multi-user.target.wants/proxysail-core.service
+  mkdir -p /run/systemd/system /etc/proxysail-core /usr/local/lib/proxysail-core "$(dirname "$link")"
+  echo 'ExecStart=/usr/local/lib/proxysail-core/proxysail-core server -c server.json' > "$unit"
+  echo 'LoadCredential=server.json:/etc/proxysail-core/server.json' >> "$unit"
+  touch /etc/proxysail-core/server.key /usr/local/lib/proxysail-core/proxysail-core
+  ln -s "$unit" "$link"
+  systemctl() {
+    case $1 in
+      show) if [[ -e $unit_file ]]; then echo "$unit_file"; fi ;;
+      is-failed) return 1 ;;
+      stop|disable|daemon-reload) echo "$1" >> /run/actions ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f systemctl
+  bash /install-server.sh --uninstall <<<no
+  [[ -e /etc/proxysail-core/server.key && ! -e /run/actions ]]
+  bash /install-server.sh --uninstall <<<yes
+  [[ $(cat /run/actions) == $'stop\ndisable\ndaemon-reload' && ! -L $link && ! -e $unit ]]
+  [[ ! -e /etc/proxysail-core && ! -e /usr/local/lib/proxysail-core && -x /usr/bin/proxysail-core ]]
+  bash /install-server.sh --uninstall </dev/null
+fi
 case "$image" in
   ubuntu:*) dpkg --purge proxysail-core ;;
   fedora:*|opensuse/*) rpm -e proxysail-core ;;

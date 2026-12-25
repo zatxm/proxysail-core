@@ -422,7 +422,7 @@ func testQUICReference(t *testing.T, options quicOptions) {
 }
 
 func TestQUICProxyIndependent(t *testing.T) {
-	for _, mode := range []string{"hysteria", "hysteria-xplus", "hysteria2", "hysteria2-salamander", "tuic", "tuic-quic", "tuic4", "tuic4-quic"} {
+	for _, mode := range []string{"hysteria", "hysteria-xplus", "hysteria2", "hysteria2-salamander", "tuic", "tuic-quic", "tuic4", "tuic4-quic", "hysteria2-fragment", "tuic-fragment", "tuic4-fragment"} {
 		kind := strings.Split(mode, "-")[0]
 		if kind == "tuic4" {
 			kind = "tuic"
@@ -446,6 +446,13 @@ func TestQUICProxyIndependent(t *testing.T) {
 			out := testOutbound(t, in, server.Address("server"))
 			out.Obfs = in.Obfs
 			out.Version = in.Version
+			if strings.HasSuffix(mode, "-fragment") {
+				out.TLS.Fragment = true
+				if mode != "tuic4-fragment" {
+					out.TLS.FragmentLength = "10-30"
+					out.TLS.FragmentInterval = "2-8"
+				}
+			}
 			if mode == "tuic-quic" || mode == "tuic4-quic" {
 				out.UDPRelayMode = "quic"
 			}
@@ -457,11 +464,53 @@ func TestQUICProxyIndependent(t *testing.T) {
 			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 			assertTCP(t, client)
 			sizes := []int{1, 511, 4096}
-			if mode == "tuic4" {
+			if mode == "tuic4" || mode == "tuic4-fragment" {
 				sizes = []int{1, 511}
 			}
 			assertUDPSizes(t, client, sizes)
 		})
+	}
+}
+
+func TestQUICHelloFragmentPackets(t *testing.T) {
+	opts := TLSOptions{Enabled: true, Fragment: true, FragmentLength: "64", FragmentInterval: "10", FragmentPackets: "tlshello"}
+	plan, err := opts.fragmentPlan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent int
+	send := func(b []byte) error {
+		if len(b) < 1200 {
+			t.Fatal("short Initial", len(b))
+		}
+		sent++
+		return nil
+	}
+	cid := []byte("clientId")
+	dcid := []byte("serverId")
+	c, err := newQUICConn(t.Context(), &tls.Config{}, nil, nil, cid, dcid, dcid, nil, false, send, nil, quicOptions{helloFragment: &plan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.cancel()
+	c.enqueueCrypto(0, make([]byte, 140))
+	now := quicNow()
+	for i, want := range []int{1, 1, 2, 2, 3} {
+		if err := c.flush(now.Add(time.Duration(i) * 5 * time.Millisecond)); err != nil || sent != want {
+			t.Fatal(i, sent, err)
+		}
+	}
+	if c.spaces[0].cryptoOffset != 140 {
+		t.Fatal("wrong CRYPTO offset")
+	}
+	for _, bad := range []TLSOptions{
+		{Fragment: true, FragmentPackets: "1-2"}, {RecordFragment: true},
+		{Fragment: true, FragmentLength: "1-40"}, {Fragment: true, FragmentLength: "1025"},
+		{Fragment: true, FragmentFallbackDelay: "50ms"},
+	} {
+		if bad.validateQUICProxyTLS("tuic") == nil {
+			t.Fatal("accepted invalid QUIC fragment options", bad)
+		}
 	}
 }
 

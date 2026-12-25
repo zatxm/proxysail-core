@@ -163,7 +163,7 @@ func (c DNSConfig) validate() error {
 		default:
 			return fmt.Errorf("independent DNS has no %q transport", s.Type)
 		}
-		if (s.TLS.RecordFragment || s.TLS.Fragment || s.TLS.FragmentFallbackDelay != "") && s.Type != "tls" && s.Type != "https" {
+		if s.TLS.hasFragmentOptions() && s.Type != "tls" && s.Type != "https" {
 			return errors.New("DNS fragmentation requires TLS or HTTPS")
 		}
 		if s.Type == "tls" || s.Type == "https" || s.Type == "quic" || s.Type == "h3" {

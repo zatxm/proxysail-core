@@ -62,6 +62,9 @@ type TLSOptions struct {
 	provider                         *managedCertificate
 	Reality                          *RealityOptions `json:"reality,omitempty"`
 	Fragment                         bool            `json:"fragment,omitempty"`
+	FragmentLength                   string          `json:"fragment_length,omitempty"`
+	FragmentInterval                 string          `json:"fragment_interval,omitempty"`
+	FragmentPackets                  string          `json:"fragment_packets,omitempty"`
 	FragmentFallbackDelay            string          `json:"fragment_fallback_delay,omitempty"`
 	RecordFragment                   bool            `json:"record_fragment,omitempty"`
 	ECH                              *ECHOptions     `json:"ech,omitempty"`
@@ -763,7 +766,7 @@ func (c Config) validate() error {
 			return fmt.Errorf("outbound %s: %w", o.Tag, err)
 		}
 		if isQUICProxy(o.Type) {
-			if err := o.TLS.validateQUICVersion(); err != nil {
+			if err := o.TLS.validateQUICProxyTLS(o.Type); err != nil {
 				return err
 			}
 		}
@@ -1287,10 +1290,10 @@ func (o TLSOptions) staticConfig(server bool, hostname string) (*tls.Config, err
 	if err := o.validateCertificateProvider(server); err != nil {
 		return nil, err
 	}
-	if (o.RecordFragment || o.Fragment || o.FragmentFallbackDelay != "") && (server || !o.Enabled) {
+	if o.hasFragmentOptions() && (server || !o.Enabled) {
 		return nil, errors.New("TLS fragmentation requires outbound TLS")
 	}
-	if _, err := o.fragmentDelay(); err != nil {
+	if _, err := o.fragmentPlan(); err != nil {
 		return nil, err
 	}
 	if o.Reality != nil {
