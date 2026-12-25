@@ -148,7 +148,9 @@ func (e *browserECH) seal(h *stClientHello, plain []byte) ([]byte, error) {
 		case 16:
 			return []byte{0, 12, 2, 'h', '2', 8, 'h', 't', 't', 'p', '/', '1', '.', '1'}
 		case 21:
-			return nil
+			if h.padding == 0 {
+				return nil
+			}
 		}
 		return append([]byte{}, value...)
 	})
@@ -156,6 +158,9 @@ func (e *browserECH) seal(h *stClientHello, plain []byte) ([]byte, error) {
 		return nil, err
 	}
 	copy(outer[6:38], e.outerRandom)
+	if len(outer) > 16384 {
+		return nil, errors.New("ECH ClientHello exceeds one TLS record")
+	}
 	ciphertext, err := e.sender.Seal(outer[4:], encoded)
 	clear(encoded)
 	if err != nil {

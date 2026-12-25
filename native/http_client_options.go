@@ -177,7 +177,7 @@ func (r *Runtime) ruleHTTPClient(s RuleSet) (*http.Client, httpClientTransport, 
 		}
 		return r.directWithOptions(ctx, o.DialOptions, network, address)
 	}}
-	if tlsOptions.KernelTX || tlsOptions.KernelRX || tlsOptions.RecordFragment || tlsOptions.Fragment || tlsOptions.DisableSNI || tlsOptions.ECH != nil && tlsOptions.ECH.Enabled {
+	if tlsOptions.KernelTX || tlsOptions.KernelRX || tlsOptions.hasHandshakeOptions() || tlsOptions.DisableSNI || tlsOptions.ECH != nil && tlsOptions.ECH.Enabled {
 		transport.DialTLSContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 			hostname, _, err := net.SplitHostPort(address)
 			if err != nil {

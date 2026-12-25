@@ -455,6 +455,10 @@ func quicConnectionParameters(cid, odcid, retryCID []byte, server bool, o quicOp
 	}
 	b = appendQUICBytes(b, 12, nil)
 	b = appendQUICBytes(b, 15, cid)
+	if !server && o.helloPadding > 0 {
+		// RFC 9000 §18.1 reserves 31*N+27 for parameters peers must ignore.
+		b = appendQUICBytes(b, 27, make([]byte, o.helloPadding))
+	}
 	if server {
 		b = appendQUICBytes(b, 0, odcid)
 		if len(retryCID) > 0 {

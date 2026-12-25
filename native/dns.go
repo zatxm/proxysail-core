@@ -163,8 +163,8 @@ func (c DNSConfig) validate() error {
 		default:
 			return fmt.Errorf("independent DNS has no %q transport", s.Type)
 		}
-		if s.TLS.hasFragmentOptions() && s.Type != "tls" && s.Type != "https" {
-			return errors.New("DNS fragmentation requires TLS or HTTPS")
+		if s.TLS.hasHandshakeOptions() && s.Type != "tls" && s.Type != "https" {
+			return errors.New("DNS handshake options require TLS or HTTPS")
 		}
 		if s.Type == "tls" || s.Type == "https" || s.Type == "quic" || s.Type == "h3" {
 			o := s.TLS
@@ -365,7 +365,7 @@ func newResolver(config DNSConfig, owner ...*Runtime) (*resolver, error) {
 		transport := &http.Transport{TLSClientConfig: secured, MaxIdleConns: 4, MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, ForceAttemptHTTP2: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			return r.dialDNS(ctx, s, network)
 		}}
-		if s.Type == "https" && (s.TLS.KernelTX || s.TLS.KernelRX || s.TLS.ECH != nil && s.TLS.ECH.Enabled || s.TLS.RecordFragment || s.TLS.Fragment) {
+		if s.Type == "https" && (s.TLS.KernelTX || s.TLS.KernelRX || s.TLS.ECH != nil && s.TLS.ECH.Enabled || s.TLS.hasHandshakeOptions()) {
 			transport.DialTLSContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 				cfg, err := r.prepareTLS(ctx, s, secured)
 				if err != nil {

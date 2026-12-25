@@ -348,7 +348,7 @@ func ocTLS12Config(cfg *tls.Config, wire *ocTLS12Initial) *tls.Config {
 }
 
 func handshakeOCTLS(ctx context.Context, raw net.Conn, cfg *tls.Config, o TLSOptions, server bool) (tlsConnection, error) {
-	if o.KernelTX || o.KernelRX || !server && o.browserEnabled() {
+	if o.KernelTX || o.KernelRX || !server && o.customHello() {
 		c := serverTLSConnection(raw, cfg, o)
 		if !server {
 			c = clientTLS(raw, cfg, o)

@@ -637,7 +637,9 @@ func (r *Runtime) dialProxyTransportRaw(ctx context.Context, o Outbound) (net.Co
 		} else {
 			var secured tlsConnection
 			if o.Flow != "" {
-				if o.TLS.browserEnabled() {
+				if o.TLS.customHello() {
+					cfg = cfg.Clone()
+					cfg.MinVersion = tls.VersionTLS13
 					secured = clientTLS(&visionRecordConn{Conn: raw}, cfg, o.TLS)
 				} else {
 					transport, config := clientTLSConnection(raw, cfg, o.TLS)

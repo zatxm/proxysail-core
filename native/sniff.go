@@ -204,6 +204,11 @@ func sniffTLS(b []byte) (host string, complete, more bool) {
 	return "", false, len(b) == 0 && len(hello) > 0
 }
 func clientHelloSNI(b []byte) (string, int, bool) {
+	name, start, ok := rawClientHelloSNI(b)
+	return canonicalDomain(name), start, ok
+}
+
+func rawClientHelloSNI(b []byte) (string, int, bool) {
 	if len(b) < 4 || b[0] != 1 {
 		return "", 0, false
 	}
@@ -271,7 +276,7 @@ func clientHelloSNI(b []byte) (string, int, bool) {
 				if strings.ContainsAny(host, "\x00 /\r\n") {
 					return "", 0, false
 				}
-				return canonicalDomain(host), 4 + length - len(b) - len(v), true
+				return host, 4 + length - len(b) - len(v), true
 			}
 			v = v[n:]
 		}

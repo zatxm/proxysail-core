@@ -92,6 +92,11 @@ sudo cat /etc/proxysail-core/client.json
 - TCP 的 `--fragment-packets` 默认使用 `tlshello`。也可指定 1–1000 内的写入序号或范围，如 `1-3`，按 TCP 分段前的非空写入计数。`--record-fragment`（`record_fragment`）独立开启 TLS 记录分片。
 - Hysteria2 和 TUIC 仅对 QUIC 的 ClientHello 分片，长度为 8–1024 字节，默认 256 字节，默认间隔为 0。每片单独放入一个 Initial 包，包本身仍会按 QUIC 要求填充。TCP 专属参数只应用到同时选择的 TCP TLS 节点。
 
+混合大小写 SNI 和握手填充默认关闭，可以独立使用，无需开启分片。安装时加 `--mixed-sni-case --padding-size 1-1500`，或在客户端出站的 `tls` 中设置 `"mixed_sni_case": true` 和 `"padding_size": "1-1500"`。省略对应字段即可关闭。
+
+- 只随机改变握手中域名的字母大小写，IP 地址保持原样。启用 ECH 时，外层仍使用 ECH 配置指定的公开域名。
+- 填充大小可填 1–1500 字节内的单值或范围，范围值在每次新握手时随机选取。TCP 使用 TLS 填充扩展，Hysteria2 和 TUIC 使用 QUIC 保留传输参数。这里指定的是填充数据长度，不含扩展头，也不代表最终网络包大小。开启后会改变握手长度和指纹。
+
 ### 卸载脚本安装的服务
 
 ```bash

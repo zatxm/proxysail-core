@@ -89,9 +89,9 @@ func (o TLSOptions) validateQUICProxyTLS(kind string) error {
 	if o.KernelTX || o.KernelRX {
 		return errors.New("kernel TLS requires a TCP stream, not QUIC")
 	}
-	if o.hasFragmentOptions() {
+	if o.hasHandshakeOptions() {
 		if kind != "hysteria2" && kind != "tuic" {
-			return errors.New("QUIC handshake fragmentation requires Hysteria2 or TUIC")
+			return errors.New("QUIC fragmentation, mixed-case SNI and padding require Hysteria2 or TUIC")
 		}
 		plan, err := o.fragmentPlan()
 		if err != nil {

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -147,6 +148,7 @@ func testTLSFragmentPeerAuthentication(t *testing.T, tcp bool) {
 	s := newTestRuntime(t, Config{Inbounds: []Inbound{in}})
 	o := testOutbound(t, in, s.Address("server"))
 	o.TLS = testFragmentTLSOptions(o.TLS, tcp)
+	o.TLS.MixedSNICase, o.TLS.PaddingSize = true, "40"
 	o.TLS.Insecure = false
 	o.TLS.Certificate = in.TLS.Certificate
 	c := newTestRuntime(t, Config{Outbounds: []Outbound{o}})
@@ -178,6 +180,83 @@ func testTLSFragmentCancellation(t *testing.T, tcp bool) {
 		t.Fatal("handshake cancel blocked")
 	}
 	_ = c.Close()
+}
+
+func TestTLSHelloOptions(t *testing.T) {
+	f := newMutualTLSFixture(t)
+	config, key := testECHPair(t)
+	for _, mode := range []string{"mixed-only", "padding-only", "tls12", "fallback12", "tls13", "retry", "chrome155", "safari15_5", "ech"} {
+		t.Run(mode, func(t *testing.T) {
+			in, out := f.server(), f.client()
+			switch mode {
+			case "tls12":
+				in.MaxVersion, out.MaxVersion = "1.2", "1.2"
+			case "fallback12":
+				in.MaxVersion = "1.2"
+			case "tls13":
+				out.MinVersion, out.RecordFragment = "1.3", true
+			case "chrome155", "safari15_5":
+				out.UTLS = &BrowserTLSOptions{Enabled: true, Fingerprint: mode}
+			case "ech":
+				in, out = testECHServer(t, f, key), testECHClient(f, config)
+			}
+			out.MixedSNICase = mode != "padding-only"
+			if mode != "mixed-only" {
+				out.PaddingSize = "1499-1500"
+			}
+			server, err := in.config(true, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "retry" {
+				server.CurvePreferences = []tls.CurveID{tls.CurveP256}
+			}
+			cfg, err := out.config(false, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, b := kernelTLSTCPPair(t)
+			s := tls.Server(b, server)
+			done := make(chan error, 1)
+			go func() { done <- s.Handshake() }()
+			capture := &echCaptureConn{Conn: a}
+			client := clientTLS(capture, cfg, out)
+			if err := client.Handshake(); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+			state := s.ConnectionState()
+			name := state.ServerName
+			if cfg.ServerName != "example.com" || strings.ToLower(name) != cfg.ServerName ||
+				(name != cfg.ServerName) != out.MixedSNICase || name == strings.ToUpper(name) || state.ECHAccepted != (mode == "ech") {
+				t.Fatalf("unexpected SNI %q, ECH %v", name, state.ECHAccepted)
+			}
+			if out.PaddingSize != "" {
+				_, payload := tlsFragmentPayload(t, capture.b.Bytes())
+				n := 4 + int(binary.BigEndian.Uint32(payload)&0xffffff)
+				_, ext, err := ocTLS12ParseHello(payload[4:n], true)
+				pad := ext[21]
+				if err != nil || len(pad) < 1499 || len(pad) > 1500 || !bytes.Equal(pad, make([]byte, len(pad))) {
+					t.Fatalf("padding length %d, %v", len(pad), err)
+				}
+			}
+		})
+	}
+}
+
+func TestTLSHelloOptionsValidation(t *testing.T) {
+	for _, name := range []string{"", "127.0.0.1", "2001:db8::1", "invalid name"} {
+		if mixedSNI(name) != name {
+			t.Fatal(name)
+		}
+	}
+	for _, o := range []TLSOptions{{Enabled: true, DisableSNI: true, MixedSNICase: true}, {PaddingSize: "100"}, {Enabled: true, PaddingSize: "0"}, {Enabled: true, PaddingSize: "1-1501"}, {Enabled: true, PaddingSize: "2-1"}} {
+		if _, err := o.config(false, "example.com"); err == nil {
+			t.Fatalf("accepted invalid options %+v", o)
+		}
+	}
 }
 
 func TestTLSRecordFragmentVersionsAndRetry(t *testing.T) { testTLSFragmentVersionsAndRetry(t, false) }

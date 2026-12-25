@@ -65,6 +65,9 @@ func TestTrustTunnelClientRandomAuthentication(t *testing.T) {
 			out := testOutbound(t, in, server.Address(in.Tag))
 			out.HTTPVersion = version
 			out.ClientRandomAuthKey = trustTestRandomKey
+			if version == 2 {
+				out.TLS.MixedSNICase, out.TLS.PaddingSize = true, "96"
+			}
 			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 			assertTCP(t, client)
 			assertUDP(t, client)
@@ -453,6 +456,9 @@ func TestTrustTunnelRandomTLSCombinations(t *testing.T) {
 			}
 			out := testOutbound(t, in, server.Address(in.Tag))
 			out.TLS, out.HTTPVersion, out.ClientRandomAuthKey = clientTLS, test.version, trustTestRandomKey
+			if test.version == 2 {
+				out.TLS.MixedSNICase, out.TLS.PaddingSize = true, "1-1500"
+			}
 			client := newTestRuntime(t, Config{Outbounds: []Outbound{out}})
 			assertTCP(t, client)
 			assertUDP(t, client)

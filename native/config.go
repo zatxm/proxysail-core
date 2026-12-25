@@ -67,6 +67,8 @@ type TLSOptions struct {
 	FragmentPackets                  string          `json:"fragment_packets,omitempty"`
 	FragmentFallbackDelay            string          `json:"fragment_fallback_delay,omitempty"`
 	RecordFragment                   bool            `json:"record_fragment,omitempty"`
+	MixedSNICase                     bool            `json:"mixed_sni_case,omitempty"`
+	PaddingSize                      string          `json:"padding_size,omitempty"`
 	ECH                              *ECHOptions     `json:"ech,omitempty"`
 	Engine                           string          `json:"engine,omitempty"`
 	DisableSNI                       bool            `json:"disable_sni,omitempty"`
@@ -1290,8 +1292,19 @@ func (o TLSOptions) staticConfig(server bool, hostname string) (*tls.Config, err
 	if err := o.validateCertificateProvider(server); err != nil {
 		return nil, err
 	}
-	if o.hasFragmentOptions() && (server || !o.Enabled) {
-		return nil, errors.New("TLS fragmentation requires outbound TLS")
+	if o.hasHandshakeOptions() && (server || !o.Enabled) {
+		return nil, errors.New("TLS handshake options require outbound TLS")
+	}
+	if o.MixedSNICase && o.DisableSNI {
+		return nil, errors.New("mixed_sni_case conflicts with disable_sni")
+	}
+	if o.PaddingSize != "" {
+		if _, err := o.helloPadding(); err != nil {
+			return nil, err
+		}
+		if o.MaxVersion == "1.0" || o.MaxVersion == "1.1" {
+			return nil, errors.New("padding_size requires TLS 1.2 or newer")
+		}
 	}
 	if _, err := o.fragmentPlan(); err != nil {
 		return nil, err

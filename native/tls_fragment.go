@@ -16,11 +16,32 @@ import (
 	"time"
 )
 
-func (o TLSOptions) hasFragmentOptions() bool {
-	return o.RecordFragment || o.Fragment || o.FragmentFallbackDelay != "" || o.FragmentLength != "" || o.FragmentInterval != "" || o.FragmentPackets != ""
+func (o TLSOptions) hasHandshakeOptions() bool {
+	return o.MixedSNICase || o.PaddingSize != "" || o.RecordFragment || o.Fragment ||
+		o.FragmentFallbackDelay != "" || o.FragmentLength != "" || o.FragmentInterval != "" || o.FragmentPackets != ""
 }
 
 type fragmentRange struct{ low, high int }
+
+func parseFragmentRange(key, raw string, min, max int) (fragmentRange, error) {
+	a, b, pair := strings.Cut(raw, "-")
+	if !pair {
+		b = a
+	}
+	lo, e1 := strconv.Atoi(a)
+	hi, e2 := strconv.Atoi(b)
+	if e1 != nil || e2 != nil || lo < min || hi < lo || hi > max {
+		return fragmentRange{}, fmt.Errorf("%s requires a value or ascending range within %d-%d", key, min, max)
+	}
+	return fragmentRange{lo, hi}, nil
+}
+
+func (o TLSOptions) helloPadding() (fragmentRange, error) {
+	if o.PaddingSize == "" {
+		return fragmentRange{}, nil
+	}
+	return parseFragmentRange("padding_size", o.PaddingSize, 1, 1500)
+}
 
 func (r fragmentRange) pick() int {
 	if r.low == r.high {
@@ -55,16 +76,11 @@ func (o TLSOptions) fragmentPlan() (tlsFragmentPlan, error) {
 		if spec.raw == "" || spec.key == "fragment_packets" && strings.EqualFold(spec.raw, "tlshello") {
 			continue
 		}
-		a, b, pair := strings.Cut(spec.raw, "-")
-		if !pair {
-			b = a
+		r, err := parseFragmentRange(spec.key, spec.raw, spec.min, spec.max)
+		if err != nil {
+			return plan, err
 		}
-		lo, e1 := strconv.Atoi(a)
-		hi, e2 := strconv.Atoi(b)
-		if e1 != nil || e2 != nil || lo < spec.min || hi < lo || hi > spec.max {
-			return plan, fmt.Errorf("%s requires a value or ascending range within %d-%d", spec.key, spec.min, spec.max)
-		}
-		*spec.dst = fragmentRange{lo, hi}
+		*spec.dst = r
 	}
 	// Do not multiply the legacy 500 ms pause by the number of custom chunks.
 	plan.explicitInterval = o.FragmentInterval != "" || o.FragmentLength != "" && o.FragmentFallbackDelay == ""

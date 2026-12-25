@@ -8,6 +8,7 @@ import (
 
 type quicOptions struct {
 	helloFragment                           *tlsFragmentPlan
+	helloPadding                            int
 	tuicWithoutALPN                         bool
 	datagramLimit                           int
 	discoverMTU                             bool

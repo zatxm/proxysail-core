@@ -193,9 +193,13 @@ func (h *stClientHello) modernBrowserHello(cookie []byte) ([]byte, error) {
 			}
 			shares = append(shares, browserWords(uint16(h.group))...)
 			shares = append(shares, stVector(public, 2)...)
-			if h.kem != nil && !retry {
+			if h.kem != nil && !retry && slices.Contains(h.groups, tls.X25519) {
 				shares = append(shares, browserWords(uint16(tls.X25519))...)
-				shares = append(shares, stVector(h.fallback.PublicKey().Bytes(), 2)...)
+				key := h.fallback
+				if key == nil {
+					key = h.key
+				}
+				shares = append(shares, stVector(key.PublicKey().Bytes(), 2)...)
 			}
 			if key := h.additional[tls.CurveP256]; key != nil && !retry {
 				shares = append(shares, browserWords(uint16(tls.CurveP256))...)
@@ -246,13 +250,7 @@ func (h *stClientHello) modernBrowserHello(cookie []byte) ([]byte, error) {
 	body = append(body, stVector(h.session, 1)...)
 	body = append(body, stVector(browserWords(h.suites...), 2)...)
 	body = append(body, 1, 0)
-	if slices.Contains(h.extensions, 21) {
-		n := 4 + len(body) + 2 + len(ext)
-		if n > 255 && n < 512 {
-			ext = stExtension(ext, 21, make([]byte, max(1, 512-n-4)))
-		}
-	}
-	return stMessage(1, append(body, stVector(ext, 2)...)), nil
+	return h.finishHello(body, ext, slices.Contains(h.extensions, 21))
 }
 
 func browserCompressionOffered(profile string, algorithm uint16) bool {

@@ -70,7 +70,7 @@ func (o TLSOptions) validateBrowser(server bool) error {
 func dialBrowserTLS(ctx context.Context, raw net.Conn, cfg *tls.Config, o TLSOptions, password string) (tlsSession, error) {
 	config := cloneTLSConfig(cfg)
 	// Match the browser's default offer unless the application supplies ALPN.
-	if len(config.NextProtos) == 0 {
+	if len(config.NextProtos) == 0 && (o.browserEnabled() || o.PaddingSize == "") {
 		config.NextProtos = []string{"h2", "http/1.1"}
 	}
 	f, err := startIndependentTLS(raw, config, o, password, nil)
@@ -131,6 +131,13 @@ func browserWords(values ...uint16) []byte {
 }
 
 func browserSignatures(profile string) []uint16 {
+	if profile == "" {
+		schemes := make([]uint16, len(stSignatures))
+		for i, v := range stSignatures {
+			schemes[i] = uint16(v)
+		}
+		return schemes
+	}
 	if strings.HasPrefix(profile, "chrome") {
 		v := []uint16{0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601}
 		if profile == "chrome150" || profile == "chrome155" {
@@ -218,12 +225,21 @@ func (h *stClientHello) browserHello(cookie []byte) ([]byte, error) {
 	if cookie != nil {
 		ext = stExtension(ext, 44, cookie)
 	}
-	// These Safari profiles pad a 256..511-byte initial ClientHello to512.
-	if h.browser != "safari26_3" {
-		n := 4 + len(body) + 2 + len(ext)
-		if n > 255 && n < 512 {
-			ext = stExtension(ext, 21, make([]byte, max(1, 512-n-4)))
-		}
+	return h.finishHello(body, ext, h.browser != "safari26_3")
+}
+
+func (h *stClientHello) finishHello(body, ext []byte, auto bool) ([]byte, error) {
+	n := 6 + len(body) + len(ext)
+	size := h.padding
+	if size == 0 && auto && n > 255 && n < 512 {
+		size = max(1, 512-n-4)
+	}
+	if size > 0 {
+		// RFC 7685 padding belongs in the signed handshake, exactly once.
+		ext = stExtension(ext, 21, make([]byte, size))
+	}
+	if 6+len(body)+len(ext) > 16384 {
+		return nil, errors.New("ClientHello exceeds one TLS record")
 	}
 	return stMessage(1, append(body, stVector(ext, 2)...)), nil
 }

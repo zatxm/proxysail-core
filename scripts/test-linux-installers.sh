@@ -24,6 +24,7 @@ python3 tests/check-release.py "$stage/usr/bin/proxysail-core" "$version"
 # Exercise the same process substitution as the curl one-liner without a live download.
 printf '1,2,3\n\n\n\nsite.example\n30\n' | bash <(cat scripts/install-server.sh) \
   --tls-fragment --fragment-length 128-256 --fragment-interval 1-3 --record-fragment \
+  --mixed-sni-case --padding-size 1-1500 \
   --binary "$stage/usr/bin/proxysail-core" --host 127.0.0.1 --output "$stage/profiles" > "$stage/client.json"
 cmp "$stage/client.json" "$stage/profiles/client.json"
 python3 - "$stage/profiles" <<'PY'
@@ -39,6 +40,9 @@ assert profile['route']['final'] == profile['outbounds'][0]['tag']
 client = profile['outbounds'][1]
 assert ss['method'] == 'xchacha20-ietf-poly1305'
 assert hy['tls'] == trojan['tls']
+assert 'mixed_sni_case' not in hy['tls'] and 'padding_size' not in hy['tls']
+for node in profile['outbounds'][1:]:
+    assert node['tls']['mixed_sni_case'] and node['tls']['padding_size'] == '1-1500'
 assert 'fragment' not in hy['tls'] and 'tls' not in profile['outbounds'][0]
 assert client['tls']['fragment'] and client['tls']['fragment_length'] == '128-256'
 assert client['tls']['fragment_interval'] == '1-3' and 'record_fragment' not in client['tls']

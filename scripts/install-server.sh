@@ -13,6 +13,7 @@ config=/etc/$name
 program=/usr/local/lib/$name
 host='' binary='' output='' show_client=0 uninstall=0
 fragment=0 record=0 length='' interval='' packets='' fallback=''
+mixed_sni=0 padding=''
 args=("$@")
 
 die() { echo "$*" >&2; exit 1; }
@@ -61,12 +62,14 @@ TLS 协议共用一套证书，客户端 TLS 名称与证书域名一致。
   --fragment-length 字节范围  --fragment-interval 毫秒范围（如 0 或 1-3）
   --fragment-packets tlshello或序号范围  --fragment-fallback-delay 时长（仅 TCP）
 --record-fragment 为 TCP TLS 客户端启用记录分片。
+--mixed-sni-case 随机混合客户端 SNI 的大小写。
+--padding-size 字节数或范围  填充客户端握手，支持 1–1500，如 64 或 128-256。
 --uninstall 确认后停止服务、取消自启并永久删除安装目录、配置、证书及密钥。
 HELP
 }
 while (($#)); do
   case $1 in
-    --host|--binary|--output|--fragment-length|--fragment-interval|--fragment-packets|--fragment-fallback-delay)
+    --host|--binary|--output|--fragment-length|--fragment-interval|--fragment-packets|--fragment-fallback-delay|--padding-size)
       [[ -n ${2:-} ]] || die "$1 需要参数"
       case $1 in
         --host) host=$2 ;;
@@ -76,12 +79,14 @@ while (($#)); do
         --fragment-interval) interval=$2 ;;
         --fragment-packets) packets=$2 ;;
         --fragment-fallback-delay) fallback=$2 ;;
+        --padding-size) padding=$2 ;;
       esac
       shift 2 ;;
     --client) show_client=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     --tls-fragment) fragment=1; shift ;;
     --record-fragment) record=1; shift ;;
+    --mixed-sni-case) mixed_sni=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
@@ -200,11 +205,11 @@ binary=$(realpath -- "$binary")
 
 # Keep the script self-contained. Python's standard library handles JSON,
 # IP addresses, random credentials and independent TCP/UDP bind checks.
-python3 -I - "$work" "$host" "$fragment" "$record" "$length" "$interval" "$packets" "$fallback" 3<&0 <<'PY'
+python3 -I - "$work" "$host" "$fragment" "$record" "$length" "$interval" "$packets" "$fallback" "$mixed_sni" "$padding" 3<&0 <<'PY'
 import base64, hashlib, ipaddress, json, os, re, secrets, socket, ssl, subprocess, sys, uuid
 from pathlib import Path
 
-root, host, fragment, record, length, interval, packets, fallback = sys.argv[1:]
+root, host, fragment, record, length, interval, packets, fallback, mixed_sni, padding = sys.argv[1:]
 os.chdir(root)
 answers = os.fdopen(3)
 def say(text):
@@ -326,8 +331,8 @@ selected = [(kind, choose_port(label, net)) for kind, label, net in chosen]
 non_tls = {"shadowsocks", "brook", "snell", "mieru"}
 quic_tls = {"hysteria2", "tuic", "juicity"}
 tls_kinds = {kind for kind, _ in selected} - non_tls
-if fragment == "1" and not tls_kinds - {"juicity"}:
-    sys.exit("已选协议不支持握手分片")
+if (fragment == "1" or mixed_sni == "1" or padding) and not tls_kinds - {"juicity"}:
+    sys.exit("已选协议不支持指定的 TLS 握手设置")
 if (record == "1" or fallback or packets not in ("", "tlshello")) and not tls_kinds - quic_tls:
     sys.exit("记录分片、回退延迟和数据包序号需要 TCP TLS 协议")
 if any(kind not in non_tls for kind, _ in selected):
@@ -365,6 +370,10 @@ for kind, port in selected:
         incoming["tls"] = dict(enabled=True, certificate_path="server.crt", key_path="server.key")
         outgoing["tls"] = dict(enabled=True, server_name=server_name, certificate_sha256=[pin])
         tls = outgoing["tls"]
+        if mixed_sni == "1" and kind != "juicity":
+            tls["mixed_sni_case"] = True
+        if padding and kind != "juicity":
+            tls["padding_size"] = padding
         if fragment == "1" and kind != "juicity":
             tls["fragment"] = True
             if length:

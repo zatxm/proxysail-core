@@ -108,6 +108,7 @@ func stCurve(group tls.CurveID) (ecdh.Curve, error) {
 var stSignatures = []tls.SignatureScheme{tls.PSSWithSHA256, tls.ECDSAWithP256AndSHA256, tls.Ed25519, tls.PSSWithSHA384, tls.PSSWithSHA512, tls.ECDSAWithP384AndSHA384, tls.ECDSAWithP521AndSHA512, tls.PKCS1WithSHA256, tls.PKCS1WithSHA384, tls.PKCS1WithSHA512}
 
 type stClientHello struct {
+	padding         int
 	ech             *browserECH
 	browser         string
 	grease          [6]uint16
@@ -186,7 +187,7 @@ func (h *stClientHello) marshal(password string, cookie []byte, sign bool) ([]by
 }
 
 func (h *stClientHello) marshalPlain(password string, cookie []byte, sign bool) ([]byte, error) {
-	if h.browser != "" {
+	if h.browser != "" || h.padding != 0 {
 		b, err := h.browserHello(cookie)
 		if err == nil && sign && password != "" {
 			h.signHello(b, password)
@@ -503,17 +504,49 @@ func startIndependentTLS(raw net.Conn, cfg *tls.Config, options TLSOptions, pass
 	if cfg.ServerName == "" && !cfg.InsecureSkipVerify {
 		return nil, errors.New("TLS server_name required for certificate verification")
 	}
-	if !options.browserEnabled() && cfg.MaxVersion != 0 && cfg.MaxVersion < tls.VersionTLS13 {
+	if !options.customHello() && cfg.MaxVersion != 0 && cfg.MaxVersion < tls.VersionTLS13 {
 		return nil, errors.New("TLS1.3 required")
 	}
+	padding, e := options.helloPadding()
+	if e != nil {
+		return nil, e
+	}
 	conn, cfg := clientTLSConnection(raw, cfg, options)
+	if options.PaddingSize != "" && !options.browserEnabled() && len(cfg.CurvePreferences) == 0 && (cfg.MaxVersion == 0 || cfg.MaxVersion >= tls.VersionTLS13) {
+		cfg = cfg.Clone()
+		cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}
+	}
 	h, e := newSTHello(cfg)
 	if e != nil {
 		return nil, e
 	}
+	h.padding = padding.pick()
 	if options.browserEnabled() {
 		if e = h.initBrowser(options.UTLS.Fingerprint); e != nil {
 			return nil, e
+		}
+	} else if h.padding > 0 {
+		// Reuse the extension encoder without selecting a browser fingerprint.
+		h.extensions = []uint16{0, 10, 13, 16, 43}
+		if cfg.MaxVersion == 0 || cfg.MaxVersion >= tls.VersionTLS13 {
+			h.extensions = append(h.extensions, 51)
+		} else {
+			h.suites = nil
+		}
+		if cfg.MinVersion <= tls.VersionTLS12 && len(cfg.EncryptedClientHelloConfigList) == 0 {
+			h.extensions = append(h.extensions, 23, 0xff01, 11)
+			suites := cfg.CipherSuites
+			if suites == nil {
+				suites = []uint16{0xc02b, 0xc02f, 0xc02c, 0xc030, 0xcca9, 0xcca8}
+			}
+			for _, id := range suites {
+				if _, ok := browserTLS12Cipher(id); ok {
+					h.suites = append(h.suites, id)
+				}
+			}
+		}
+		if len(h.suites) == 0 {
+			return nil, errors.New("no supported TLS cipher suites for padded ClientHello")
 		}
 	}
 	if len(cfg.EncryptedClientHelloConfigList) != 0 {

@@ -122,7 +122,8 @@ func trustECHPublicName(list []byte) (string, error) {
 var errTrustRandomAuth = errors.New("TrustTunnel TLS client random authentication failed")
 
 func verifyTrustRandomHello(hello, key []byte) error {
-	name, _, ok := clientHelloSNI(hello)
+	// Authentication covers the exact SNI bytes, before routing normalization.
+	name, _, ok := rawClientHelloSNI(hello)
 	if !ok || name == "" || len(hello) < 38 {
 		return errTrustRandomAuth
 	}

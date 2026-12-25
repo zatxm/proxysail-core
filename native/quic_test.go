@@ -422,7 +422,7 @@ func testQUICReference(t *testing.T, options quicOptions) {
 }
 
 func TestQUICProxyIndependent(t *testing.T) {
-	for _, mode := range []string{"hysteria", "hysteria-xplus", "hysteria2", "hysteria2-salamander", "tuic", "tuic-quic", "tuic4", "tuic4-quic", "hysteria2-fragment", "tuic-fragment", "tuic4-fragment"} {
+	for _, mode := range []string{"hysteria", "hysteria-xplus", "hysteria2", "hysteria2-salamander", "tuic", "tuic-quic", "tuic4", "tuic4-quic", "hysteria2-fragment", "tuic-fragment", "tuic4-fragment", "hysteria2-padding", "tuic-padding"} {
 		kind := strings.Split(mode, "-")[0]
 		if kind == "tuic4" {
 			kind = "tuic"
@@ -446,6 +446,12 @@ func TestQUICProxyIndependent(t *testing.T) {
 			out := testOutbound(t, in, server.Address("server"))
 			out.Obfs = in.Obfs
 			out.Version = in.Version
+			if strings.HasSuffix(mode, "-padding") || mode == "tuic-fragment" {
+				out.TLS.MixedSNICase = true
+				out.TLS.PaddingSize = "1500"
+				out.TLS.Insecure = false
+				out.TLS.Certificate = in.TLS.Certificate
+			}
 			if strings.HasSuffix(mode, "-fragment") {
 				out.TLS.Fragment = true
 				if mode != "tuic4-fragment" {
@@ -468,7 +474,40 @@ func TestQUICProxyIndependent(t *testing.T) {
 				sizes = []int{1, 511}
 			}
 			assertUDPSizes(t, client, sizes)
+			if out.TLS.MixedSNICase {
+				endpoint := server.quicListeners[in.Tag]
+				endpoint.mu.Lock()
+				defer endpoint.mu.Unlock()
+				if len(endpoint.conns) == 0 {
+					t.Fatal("missing QUIC connection")
+				}
+				for _, conn := range endpoint.conns {
+					select {
+					case <-conn.ready:
+					default:
+						t.Fatal("QUIC handshake did not complete")
+					}
+					name := conn.state.ServerName
+					if !strings.EqualFold(name, out.TLS.ServerName) || name == strings.ToLower(name) || name == strings.ToUpper(name) {
+						t.Fatalf("unexpected QUIC SNI %q", name)
+					}
+				}
+			}
 		})
+	}
+}
+
+func TestQUICHelloPadding(t *testing.T) {
+	cid := []byte("client")
+	opts := quicOptions{}.defaults()
+	base := quicConnectionParameters(cid, nil, nil, false, opts)
+	opts.helloPadding = 1500
+	params := quicConnectionParameters(cid, nil, nil, false, opts)
+	if !bytes.Equal(params, appendQUICBytes(base, 27, make([]byte, 1500))) {
+		t.Fatal("unexpected QUIC padding")
+	}
+	if _, err := parseQUICParameters(params, cid, nil, nil, true); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -219,7 +219,11 @@ func (r *Runtime) shadowDial(ctx context.Context, o Outbound, v int, password st
 	if v == 1 {
 		cfg.MaxVersion = tls.VersionTLS12
 	}
-	if v == 3 && !options.browserEnabled() && cfg.MaxVersion > 0 && cfg.MaxVersion <= tls.VersionTLS12 {
+	if v == 3 && !options.customHello() && cfg.MaxVersion > 0 && cfg.MaxVersion <= tls.VersionTLS12 {
+		if options.MixedSNICase {
+			cfg.ServerName = mixedSNI(cfg.ServerName)
+			options.MixedSNICase = false
+		}
 		cfg, e = shadowSignedTLS12Config(ctx, cfg, password)
 		if e != nil {
 			return nil, e
@@ -235,7 +239,7 @@ func (r *Runtime) shadowDial(ctx context.Context, o Outbound, v int, password st
 			clear(coverTLS13.exporter)
 		}
 	}()
-	if options.browserEnabled() {
+	if options.customHello() {
 		signature := ""
 		if v == 3 {
 			signature = password

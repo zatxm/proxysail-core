@@ -133,6 +133,9 @@ func (p *quicProxyClient) openSession(ctx context.Context) (*quicProxySession, e
 		return nil, e
 	}
 	cfg = cloneTLSConfig(cfg)
+	if p.outbound.TLS.MixedSNICase {
+		cfg.ServerName = mixedSNI(cfg.ServerName)
+	}
 	if p.outbound.PinnedCertchainSHA256 != "" {
 		configureJuicityPin(cfg, p.outbound.PinnedCertchainSHA256, p.outbound.TLS)
 	}
@@ -140,6 +143,11 @@ func (p *quicProxyClient) openSession(ctx context.Context) (*quicProxySession, e
 		cfg.NextProtos = quicALPN(p.outbound.Type)
 	}
 	options := proxyQUICOptions(p.outbound.Type, p.outbound.CongestionControl)
+	padding, err := p.outbound.TLS.helloPadding()
+	if err != nil {
+		return nil, err
+	}
+	options.helloPadding = padding.pick()
 	if p.outbound.TLS.Fragment {
 		plan, err := p.outbound.TLS.fragmentPlan()
 		if err != nil {
