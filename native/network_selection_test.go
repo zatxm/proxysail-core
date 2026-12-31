@@ -17,6 +17,47 @@ import (
 type networkTestCloser struct{ closed atomic.Bool }
 
 func (c *networkTestCloser) Close() error { c.closed.Store(true); return nil }
+
+func TestAddressRaceFastFallback(t *testing.T) {
+	ips := []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2"), netip.MustParseAddr("2001:db8::1")}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	var tried []netip.Addr
+	conn, err := raceAddresses(ctx, ips, time.Hour, func(ctx context.Context, ip netip.Addr) (*networkTestCloser, error) {
+		tried = append(tried, ip)
+		if ip.Is4() {
+			return nil, errors.New("unreachable")
+		}
+		return &networkTestCloser{}, nil
+	})
+	if err != nil || len(tried) != 2 || tried[0] != ips[0] || tried[1] != ips[2] || conn.closed.Load() {
+		t.Fatal(tried, err)
+	}
+}
+
+func TestAddressRaceCancelsSlowerDial(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	ips := []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("192.0.2.1")}
+	loser := &networkTestCloser{}
+	conn, err := raceAddresses(ctx, ips, time.Millisecond, func(ctx context.Context, ip netip.Addr) (*networkTestCloser, error) {
+		if ip.Is6() {
+			<-ctx.Done()
+			return loser, nil
+		}
+		return &networkTestCloser{}, nil
+	})
+	if err != nil || conn == loser {
+		t.Fatal("blocked behind first address", err)
+	}
+	for !loser.closed.Load() {
+		select {
+		case <-ctx.Done():
+			t.Fatal("unused connection not closed")
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
 func networkTestChoice(name, kind string, def bool) networkChoice {
 	return networkChoice{Name: name, Kind: kind, Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")}, Default4: def, Default6: def}
 }

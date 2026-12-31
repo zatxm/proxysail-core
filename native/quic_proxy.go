@@ -238,60 +238,11 @@ func (p *quicProxyClient) handshake(ctx context.Context, cfg *tls.Config, option
 	if err != nil {
 		return nil, err
 	}
-	if len(ips) == 1 {
-		o.Server = ips[0].String()
-		return dial(ctx, o)
-	}
-	// Let the other address family try promptly even when DNS ordered it last.
-	for i := 2; i < len(ips) && ips[0].Is4() == ips[1].Is4(); i++ {
-		if ips[i].Is4() != ips[0].Is4() {
-			ip := ips[i]
-			copy(ips[2:i+1], ips[1:i])
-			ips[1] = ip
-		}
-	}
-	ips = ips[:min(16, len(ips))]
-	child, cancel := context.WithCancel(ctx)
-	defer cancel()
-	type result struct {
-		conn *quicConn
-		err  error
-	}
-	results := make(chan result)
-	for i, ip := range ips {
-		go func(o Outbound) {
-			if i > 0 {
-				timer := time.NewTimer(time.Duration(i) * o.NetworkOptions.delay())
-				defer timer.Stop()
-				select {
-				case <-timer.C:
-				case <-child.Done():
-					return
-				}
-			}
-			o.Server = ip.String()
-			conn, err := dial(child, o)
-			select {
-			case results <- result{conn, err}:
-			case <-child.Done():
-				if conn != nil {
-					conn.Close()
-				}
-			}
-		}(o)
-	}
-	for range ips {
-		select {
-		case item := <-results:
-			if item.err == nil {
-				return item.conn, nil
-			}
-			err = item.err
-		case <-child.Done():
-			return nil, child.Err()
-		}
-	}
-	return nil, err
+	return raceAddresses(ctx, ips, o.NetworkOptions.delay(), func(ctx context.Context, ip netip.Addr) (*quicConn, error) {
+		candidate := o
+		candidate.Server = ip.String()
+		return dial(ctx, candidate)
+	})
 }
 
 func newQUICProxySession(c *quicConn, kind string) *quicProxySession {

@@ -83,56 +83,17 @@ func (r *Runtime) directWithOptions(ctx context.Context, options DialOptions, ne
 	if err != nil {
 		return nil, err
 	}
-	if len(ips) > 16 {
-		ips = ips[:16]
-	}
-	child, cancel := context.WithCancel(ctx)
-	defer cancel()
-	type result struct {
-		conn net.Conn
-		err  error
-	}
-	results := make(chan result)
-	addressDelay := 150 * time.Millisecond
+	delay := 150 * time.Millisecond
 	if options.FallbackDelay != "" {
-		addressDelay = options.NetworkOptions.delay()
+		delay = options.NetworkOptions.delay()
 	}
-	for i, ip := range ips {
-		go func() {
-			if i > 0 {
-				timer := time.NewTimer(time.Duration(i) * addressDelay)
-				defer timer.Stop()
-				select {
-				case <-timer.C:
-				case <-child.Done():
-					return
-				}
-			}
-			conn, err := r.dialSocket(child, options, network, net.JoinHostPort(ip.String(), port))
-			select {
-			case results <- result{conn, err}:
-			case <-child.Done():
-				if conn != nil {
-					conn.Close()
-				}
-			}
-		}()
+	conn, err := raceAddresses(ctx, ips, delay, func(ctx context.Context, ip netip.Addr) (net.Conn, error) {
+		return r.dialSocket(ctx, options, network, net.JoinHostPort(ip.String(), port))
+	})
+	if err != nil {
+		return nil, err
 	}
-	for range ips {
-		select {
-		case item := <-results:
-			if item.err == nil {
-				return r.own(item.conn)
-			}
-			err = item.err
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	if err == nil {
-		err = errors.New("DNS returned no addresses")
-	}
-	return nil, err
+	return r.own(conn)
 }
 
 func (r *Runtime) dialOutbound(ctx context.Context, tag, network, address string) (net.Conn, error) {

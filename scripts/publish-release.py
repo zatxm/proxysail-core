@@ -1,4 +1,4 @@
-"""Publish one tested target. The release workflow serializes manifest updates."""
+"""Publish one built target. The release workflow serializes manifest updates."""
 
 import hashlib
 import json

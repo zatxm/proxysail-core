@@ -32,24 +32,27 @@ type quicFrame struct {
 	firstSend bool
 }
 type quicSent struct {
-	mtuProbe  bool
-	at        time.Time
-	frames    []quicFrame
-	size      int
-	eliciting bool
-	delivery  quicDelivery
+	ackThrough uint64
+	mtuProbe   bool
+	at         time.Time
+	frames     []quicFrame
+	size       int
+	eliciting  bool
+	delivery   quicDelivery
 }
 type quicSpace struct {
-	read, write  *quicKey
-	crypto       quicBuffer
-	cryptoOffset uint64
-	nextPN       uint64
-	largest      int64
-	received     []quicPNRange
-	receiveFloor uint64
-	ack          bool
-	sent         map[uint64]quicSent
-	queue        []quicFrame
+	read, write       *quicKey
+	crypto            quicBuffer
+	cryptoOffset      uint64
+	nextPN            uint64
+	largest           int64
+	received          []quicPNRange
+	receiveFloor      uint64
+	ack               bool
+	ackDue, largestAt time.Time
+	ackOnly           int
+	sent              map[uint64]quicSent
+	queue             []quicFrame
 }
 type quicConn struct {
 	pmtu                                            *quicPMTU
@@ -452,6 +455,9 @@ func (c *quicConn) run() {
 		}
 		if !c.rateNext.IsZero() && c.rateNext.Before(deadline) {
 			deadline = c.rateNext
+		}
+		if at := c.spaces[2].ackDue; !at.IsZero() && at.Before(deadline) {
+			deadline = at
 		}
 		if c.path != nil {
 			at := c.path.expires
@@ -888,6 +894,9 @@ func (c *quicConn) handleDatagram(packet []byte) error {
 		if !space.record(pn) {
 			space.ack = true
 			continue
+		}
+		if header.level == 2 && int64(pn) == space.largest {
+			space.largestAt = c.lastReceive
 		}
 		if header.level == 2 && c.established && int64(pn) == space.largest {
 			c.observePath(c.packetRemote, len(part), quicNow())

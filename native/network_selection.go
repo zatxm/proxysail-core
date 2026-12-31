@@ -180,6 +180,88 @@ func (c *networkMetadataCache) exclude(name string, exclude bool) {
 	c.next = time.Time{}
 }
 
+// Keep the resolver's first choice, then alternate families. Only pending
+// attempts need a head start; a failed dial releases the next address at once.
+func raceAddresses[T io.Closer](ctx context.Context, ips []netip.Addr, delay time.Duration, dial func(context.Context, netip.Addr) (T, error)) (zero T, err error) {
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	switch len(ips) {
+	case 0:
+		return zero, errors.New("DNS returned no addresses")
+	case 1:
+		return dial(ctx, ips[0])
+	}
+	const limit = 16
+	var first, other []netip.Addr
+	for _, ip := range ips {
+		if ip.Is4() == ips[0].Is4() {
+			if len(first) < limit {
+				first = append(first, ip)
+			}
+		} else if len(other) < limit {
+			other = append(other, ip)
+		}
+	}
+	child, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type result struct {
+		conn T
+		err  error
+	}
+	results := make(chan result)
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	var after <-chan time.Time
+	started, done := 0, 0
+	for {
+		if ctx.Err() != nil {
+			return zero, ctx.Err()
+		}
+		if started < limit && len(first) > 0 {
+			ip := first[0]
+			first = first[1:]
+			if len(other) != 0 {
+				first, other = other, first
+			}
+			started++
+			go func() {
+				conn, e := dial(child, ip)
+				select {
+				case results <- result{conn, e}:
+				case <-child.Done():
+					if e == nil {
+						conn.Close()
+					}
+				}
+			}()
+			if started < limit && len(first) > 0 {
+				timer.Reset(delay)
+				after = timer.C
+			} else {
+				after = nil
+			}
+		}
+		select {
+		case r := <-results:
+			if r.err == nil {
+				if ctx.Err() != nil {
+					r.conn.Close()
+					return zero, ctx.Err()
+				}
+				return r.conn, nil
+			}
+			done++
+			if done == started && after == nil {
+				return zero, r.err
+			}
+		case <-after:
+		case <-ctx.Done():
+			return zero, ctx.Err()
+		}
+	}
+}
+
 // An unbuffered result hands ownership to exactly one receiver; canceled losers close themselves.
 func raceNetworks[T io.Closer](ctx context.Context, o NetworkOptions, primary, fallback []networkChoice, fast bool, attempt func(context.Context, networkChoice) (T, error), record func(bool)) (zero T, err error) {
 	if o.NetworkStrategy == "" || o.NetworkStrategy == "default" {

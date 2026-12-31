@@ -1,4 +1,4 @@
-name: Verify and publish one platform
+name: Package, publish and verify one platform
 
 on:
   workflow_call:
@@ -18,26 +18,29 @@ env:
   RELEASE_TAG: ${{ inputs.tag }}
 
 jobs:
-  verify:
-    name: Package and test
+  package:
+    name: Build release packages
     timeout-minutes: 45
     runs-on: ${{ inputs.runner }}
-    defaults:
+    defaults: &defaults
       run:
         shell: bash
-    env:
+    env: &target
       CGO_ENABLED: '0'
       TARGET_OS: ${{ inputs.goos }}
       ARCH: ${{ inputs.goarch }}
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - &setup-go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Read release version
+      - &version
+        name: Read release version
         run: |
           [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
           echo "PROXYSAIL_CORE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
@@ -54,6 +57,57 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build release files
         run: bash scripts/package-release.sh "$TARGET_OS" "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: &artifact release-${{ inputs.goos }}-${{ inputs.goarch }}
+          path: build/release/
+          if-no-files-found: error
+
+  publish:
+    name: Upload packages and checksums
+    needs: package
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Only the short upload jobs share a lock. Queue every update to SHA256SUMS.
+    concurrency:
+      group: core-assets-${{ inputs.tag }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: *artifact
+          path: dist
+      - name: Attach packages and refresh checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_OS: ${{ inputs.goos }}
+          ARCH: ${{ inputs.goarch }}
+        run: python3 scripts/publish-release.py "$RELEASE_TAG" "$TARGET_OS" "$ARCH" dist
+
+  verify:
+    name: Verify release packages
+    needs: [package, publish]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    defaults: *defaults
+    env: *target
+    steps:
+      - *checkout
+      - *setup-go
+      - *version
+      - uses: actions/download-artifact@v8
+        with:
+          name: *artifact
+          path: build/release/
       - name: Test the Linux installers
         if: inputs.goos == 'linux'
         run: bash scripts/test-linux-installers.sh "$ARCH" "$PROXYSAIL_CORE_VERSION" build/release
@@ -87,14 +141,16 @@ jobs:
           mkdir -p build
           go test . -run '^TestIndependentPublicAPI$' -count=1 -timeout=3m
           go test ./internal/nativecmd -count=1 -timeout=3m
-          tests='^(TestIndependentProtocolMatrix|TestUDPOverTCP|TestUOTOptionsAndWire|TestSOCKS4Connect|TestProxyAuthenticatedRouting|TestControllerProtocolFlags|TestNamedUserRouting|TestTrojanFallback|TestMultipleProtocolInbounds|TestShadowsocksCiphers|TestAuthenticationNeverFallsBack|TestVMessIndependentTCPUDP|TestQUICProxyIndependent|TestHY2Masquerade|TestQUICProxyReplacesSessionExpiredDuringSuspend|TestQUICReassemblesReorderedReceiveWindow|TestQUICReassemblyOverlapsAndPartialReads|TestHysteria2HTTPSDownloadWhileReaderPaused|TestQUICTransportIndependent|TestXHTTPIndependent|TestMasqueIndependent|TestSSHIndependent|TestSnellIndependentTCPUDP|TestBrookRoundTrip|TestJuicityIndependent|TestNaiveIndependent|TestMieruIndependent|TestTrustTunnelIndependent|TestTrustTunnelQUICReplacesExpiredStreams|TestDNSListenersTCPUDP|TestDNSQUICIndependent|TestDNSQueryOwnership|TestDNSStreamSequentialFrames|TestDNSListenerShutdownCancelsQuery|TestDirectInboundMixedListeners|TestWireGuardNoiseAndReplay|TestUDPLargeDatagrams|TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss|TestAnyTLSDisableSessionReuse|TestHysteria2ReusesUDPAddress|TestQUICAcknowledgmentHistoryStaysMonotonic|TestQUICAcceptsStatelessResetForCurrentConnection|TestQUICCanceledDatagramReadPreservesQueue|TestQUICNormalHTTP3Close|TestSnellV6UDPStartsBeforeReply|TestTrustTunnelClientRandomAuthentication|TestTrustTunnelRandomTLSCombinations|TestPacketAddrStream|TestPacketAddrStreamWire|TestBrowserVersionProfiles|TestBrowserTLSHandshake|TestBrowserModernEntropy|TestBrowserECH|TestBrowserReality|TestWireGuardHybridNoise|TestXDriveLocal|TestXDriveVLESSResumption|TestXDriveHTTPStorage|TestXDriveGoogleSlots)$'
+          tests='^(TestIndependentProtocolMatrix|TestAddressRaceFastFallback|TestAddressRaceCancelsSlowerDial|TestQUICAckPacingAndRetirement|TestUDPOverTCP|TestUOTOptionsAndWire|TestSOCKS4Connect|TestProxyAuthenticatedRouting|TestControllerProtocolFlags|TestNamedUserRouting|TestTrojanFallback|TestMultipleProtocolInbounds|TestShadowsocksCiphers|TestAuthenticationNeverFallsBack|TestVMessIndependentTCPUDP|TestQUICProxyIndependent|TestHY2Masquerade|TestQUICProxyReplacesSessionExpiredDuringSuspend|TestQUICReassemblesReorderedReceiveWindow|TestQUICReassemblyOverlapsAndPartialReads|TestHysteria2HTTPSDownloadWhileReaderPaused|TestQUICTransportIndependent|TestXHTTPIndependent|TestMasqueIndependent|TestSSHIndependent|TestSnellIndependentTCPUDP|TestBrookRoundTrip|TestJuicityIndependent|TestNaiveIndependent|TestMieruIndependent|TestTrustTunnelIndependent|TestTrustTunnelQUICReplacesExpiredStreams|TestDNSListenersTCPUDP|TestDNSQUICIndependent|TestDNSQueryOwnership|TestDNSStreamSequentialFrames|TestDNSListenerShutdownCancelsQuery|TestDirectInboundMixedListeners|TestWireGuardNoiseAndReplay|TestUDPLargeDatagrams|TestQUICClockPrecision|TestQUICBBRReceiveBurstLoss|TestAnyTLSDisableSessionReuse|TestHysteria2ReusesUDPAddress|TestQUICAcknowledgmentHistoryStaysMonotonic|TestQUICAcceptsStatelessResetForCurrentConnection|TestQUICCanceledDatagramReadPreservesQueue|TestQUICNormalHTTP3Close|TestSnellV6UDPStartsBeforeReply|TestTrustTunnelClientRandomAuthentication|TestTrustTunnelRandomTLSCombinations|TestPacketAddrStream|TestPacketAddrStreamWire|TestBrowserVersionProfiles|TestBrowserTLSHandshake|TestBrowserModernEntropy|TestBrowserECH|TestBrowserReality|TestWireGuardHybridNoise|TestXDriveLocal|TestXDriveVLESSResumption|TestXDriveHTTPStorage|TestXDriveGoogleSlots)$'
           go test ./native -run "$tests" -count=1 -timeout=8m -json | tee build/native-tests.jsonl
-          python - <<'PY'
-          import json
+          python - "$tests" <<'PY'
+          import json, sys
           from pathlib import Path
           events = [json.loads(line) for line in Path('build/native-tests.jsonl').read_text().splitlines()]
           assert not any(e['Action'] in ('fail', 'skip') for e in events)
-          assert len({e['Test'] for e in events if e['Action'] == 'pass' and '/' not in e.get('Test', '') and 'Test' in e}) == 60
+          expected = set(sys.argv[1].removeprefix('^(').removesuffix(')$').split('|'))
+          passed = {e['Test'] for e in events if e['Action'] == 'pass' and 'Test' in e and '/' not in e['Test']}
+          assert passed == expected, expected ^ passed
           PY
       - name: QUIC clock and transfer stability without retries
         run: |
@@ -110,37 +166,3 @@ jobs:
         uses: ./.github/actions/test-tun
         with:
           arch: ${{ inputs.goarch }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-${{ inputs.goos }}-${{ inputs.goarch }}
-          path: build/release/
-          if-no-files-found: error
-
-  publish:
-    name: Upload verified packages
-    needs: verify
-    if: github.event_name == 'release'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    # Only the short upload jobs share a lock. Queue every update to SHA256SUMS.
-    concurrency:
-      group: core-assets-${{ inputs.tag }}
-      queue: max
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-${{ inputs.goos }}-${{ inputs.goarch }}
-          path: dist
-      - name: Attach packages and refresh checksums
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TARGET_OS: ${{ inputs.goos }}
-          ARCH: ${{ inputs.goarch }}
-        run: python3 scripts/publish-release.py "$RELEASE_TAG" "$TARGET_OS" "$ARCH" dist

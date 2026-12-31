@@ -58,6 +58,51 @@ func TestQUICAcknowledgmentHistoryStaysMonotonic(t *testing.T) {
 	}
 }
 
+func TestQUICAckPacingAndRetirement(t *testing.T) {
+	now := time.Now()
+	_, key, err := quicInitialKeys([]byte("12345678"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packets := 0
+	c := &quicConn{confirmed: true, lastReceive: now, cwnd: 12000, srtt: time.Millisecond, send: func([]byte) error { packets++; return nil }}
+	s := &c.spaces[2]
+	s.write, s.sent, s.largest = key, make(map[uint64]quicSent), -1
+	receive := func(pn uint64, want int) {
+		t.Helper()
+		if !s.record(pn) {
+			t.Fatal("dropped", pn)
+		}
+		if err := c.handleFrames(2, pn, []byte{1}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.flush(now); err != nil || packets != want {
+			t.Fatalf("packet %d: %d ACKs, want %d, err %v", pn, packets, want, err)
+		}
+	}
+	receive(0, 1)
+	receive(1, 1)
+	receive(2, 2)
+	receive(3, 2)
+	if s.ackDue.IsZero() || s.ackDue.After(now.Add(25*time.Millisecond)) {
+		t.Fatal("unbounded ACK delay")
+	}
+	if err := c.flush(s.ackDue); err != nil || packets != 3 {
+		t.Fatal("missing tail ACK", err)
+	}
+	receive(5, 4)
+	receive(4, 5)
+	s.ackOnly = 19
+	receive(8, 6)
+	if len(s.received) != 2 || s.sent[5].ackThrough != 8 {
+		t.Fatal("one-way download did not request ACK feedback")
+	}
+	c.acknowledge(2, 5, 0, []quicPNRange{{5, 5}}, now.Add(time.Millisecond))
+	if len(s.received) != 1 || s.record(1) || s.record(8) || !s.record(9) {
+		t.Fatal("confirmed ACK history retained or replay accepted")
+	}
+}
+
 func TestQUICCanceledDatagramReadPreservesQueue(t *testing.T) {
 	c := &quicConn{datagrams: make(chan []byte, 1)}
 	c.datagrams <- []byte("queued")

@@ -76,14 +76,27 @@ func (s *quicSpace) record(pn uint64) bool {
 	}
 	return pn >= s.receiveFloor
 }
-func (s *quicSpace) ackFrame() []byte { return s.appendACKFrame(nil) }
-func (s *quicSpace) appendACKFrame(f []byte) []byte {
+
+// RFC 9000 §13.2.4. Keep the newest range and reject duplicates below discarded history.
+func (s *quicSpace) confirmACK(through uint64) {
+	for len(s.received) > 1 && s.received[len(s.received)-1].high < through {
+		s.received = s.received[:len(s.received)-1]
+		s.receiveFloor = s.received[len(s.received)-1].low
+	}
+}
+
+func (s *quicSpace) appendACKFrame(f []byte, now time.Time) []byte {
 	if len(s.received) == 0 {
 		return f
 	}
 	ranges := s.received
 	f = quicVar(append(f, 2), ranges[0].high)
-	f = quicVar(f, 0)
+	var delay int64
+	if !s.largestAt.IsZero() {
+		// Our advertised ACK delay exponent is zero.
+		delay = max(0, now.Sub(s.largestAt).Microseconds())
+	}
+	f = quicVar(f, uint64(delay))
 	f = quicVar(f, uint64(len(ranges)-1))
 	f = quicVar(f, ranges[0].high-ranges[0].low)
 	for i := 1; i < len(ranges); i++ {
@@ -496,7 +509,14 @@ func (c *quicConn) handleFrames(level int, pn uint64, data []byte) error {
 		}
 	}
 	if eliciting {
-		c.spaces[level].ack = true
+		s := &c.spaces[level]
+		// Pair consecutive application packets, but signal gaps and reordering immediately.
+		if level == 2 && c.confirmed && !s.ack && s.ackDue.IsZero() &&
+			len(s.received) > 0 && pn == s.received[0].high && pn > s.received[0].low {
+			s.ackDue = c.lastReceive.Add(10 * time.Millisecond)
+		} else {
+			s.ack = true
+		}
 	}
 	return nil
 }
@@ -521,6 +541,9 @@ func (c *quicConn) acknowledge(level int, largest, delay uint64, ranges []quicPN
 			continue
 		}
 		delete(space.sent, pn)
+		if p.ackThrough != 0 {
+			space.confirmACK(p.ackThrough)
+		}
 		if level == 2 && pn >= c.phaseFirstPN {
 			c.writePhaseAcked = true
 		}
@@ -803,9 +826,18 @@ func (c *quicConn) flushPackets(now time.Time) error {
 			}
 			payload := c.payload[:0]
 			var frames []quicFrame
-			if space.ack {
-				payload = space.appendACKFrame(payload)
+			var ackThrough uint64
+			if space.ack || !space.ackDue.IsZero() && (!now.Before(space.ackDue) || len(space.queue) != 0) {
+				payload = space.appendACKFrame(payload, now)
 				space.ack = false
+				space.ackDue = time.Time{}
+				if level == 2 && len(space.received) > 0 {
+					ackThrough = space.received[0].high
+					// A one-way download needs occasional feedback to retire old ACK ranges.
+					if space.ackOnly >= 19 && len(space.received) > 1 && len(space.queue) == 0 {
+						c.enqueue(quicFrame{level: 2, data: []byte{1}})
+					}
+				}
 			}
 			// Keep application replies queued until the new port is validated;
 			// sending unreliable UDP replies to the old NAT tuple loses them.
@@ -889,7 +921,8 @@ func (c *quicConn) flushPackets(now time.Time) error {
 				if c.probes[level] != 0 {
 					c.probes[level]--
 				}
-				p := quicSent{at: now, size: len(packet), frames: reliable, eliciting: true}
+				space.ackOnly = 0
+				p := quicSent{at: now, size: len(packet), frames: reliable, eliciting: true, ackThrough: ackThrough}
 				if c.bbr != nil && c.brutal == nil {
 					backlogged := false
 					for _, s := range c.spaces {
@@ -902,6 +935,8 @@ func (c *quicConn) flushPackets(now time.Time) error {
 				if c.inFlight+quicMSS >= c.cwnd || c.cubic != nil && c.retained >= c.cwnd {
 					c.limitedUntil = now
 				}
+			} else {
+				space.ackOnly++
 			}
 			space.nextPN++
 			sent = true
